@@ -6,7 +6,8 @@ import { MenuScene } from './scenes/MenuScene';
 // Phaser の本体。画面の大きさと、使うシーンをここで決める。
 new Phaser.Game({
   type: Phaser.AUTO,
-  backgroundColor: '#16204a',
+  // 背景の色は index.html の CSS で付ける。選ぶ画面で、後ろを流れる図形が透けて見えるようにするため。
+  transparent: true,
   scale: {
     parent: 'game',
     // ゲームの中の座標は常に 720x1280。表示だけを、縦横比を保って画面に合わせる。

@@ -35,15 +35,17 @@ npm run dev
 ## ファイル構成
 
 ```
-index.html                  ページ。ゲームを表示する場所だけがある
+index.html                  ページ。ゲームを表示する場所と、選ぶ画面の背景の CSS がある
 src/main.ts                 Phaser の起動と設定
-src/games.ts                ゲームの一覧
+src/games.ts                ゲームの一覧（名前、ボタンの絵、シーン）
 src/common.ts               画面の大きさ、文字、ボタンなど、どのゲームからも使うもの
 src/sound.ts                短い効果音を作って鳴らす。音を消す設定も持つ
 src/scenes/MenuScene.ts     ゲームを選ぶ画面
+src/menuBackground.ts       選ぶ画面の後ろを流れる図形
 src/scenes/ReversiScene.ts  リバーシの画面と、番の進み方
 src/reversi/rules.ts        リバーシのルール（盤の大きさもここ）
 src/reversi/cpu.ts          コンピューターの手の選び方
+src/reversi/picture.ts      選ぶ画面のボタンに出す絵
 src/reversi/*.test.ts       自動テスト
 ```
 
@@ -70,13 +72,25 @@ src/reversi/*.test.ts       自動テスト
    }
    ```
 
-2. `src/games.ts` でそのシーンを import し、一覧に 1 行足す。
+2. 選ぶ画面のボタンに出す絵を描く関数を作る。左上が (0, 0) で、大きさは 500 x 400（`src/common.ts` の `PICTURE_WIDTH` と `PICTURE_HEIGHT`）。縁と名前は自動で付く。
 
    ```ts
-   { key: MyScene.KEY, title: '新しいゲーム', description: 'ひとことの説明', scene: MyScene },
+   import type Phaser from 'phaser';
+   import { PICTURE_HEIGHT, PICTURE_WIDTH } from '../common';
+
+   export function drawMyPicture(g: Phaser.GameObjects.Graphics) {
+     g.fillStyle(0x4dabf7).fillRect(0, 0, PICTURE_WIDTH, PICTURE_HEIGHT);
+     g.fillStyle(0xffe066).fillCircle(250, 200, 120);
+   }
    ```
 
-選ぶ画面のボタンと Phaser への登録は、この一覧から作られます。選ぶ画面に一度に並ぶのは 5 本までです。
+3. `src/games.ts` でシーンと絵の関数を import し、一覧に 1 行足す。
+
+   ```ts
+   { key: MyScene.KEY, title: 'あたらしい', drawPicture: drawMyPicture, scene: MyScene },
+   ```
+
+選ぶ画面のボタンと Phaser への登録は、この一覧から作られます。ボタンの大きさと並べ方は、本数に合わせて自動で決まります。名前は 5 文字くらいまでがきれいに収まります。
 
 ## 使っている Phaser の仕組み
 

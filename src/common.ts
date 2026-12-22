@@ -8,6 +8,10 @@ export const GAME_HEIGHT = 1280;
 /** 選ぶ画面のシーンのキー */
 export const MENU_KEY = 'menu';
 
+/** 選ぶ画面のボタンに出す絵の大きさ */
+export const PICTURE_WIDTH = 500;
+export const PICTURE_HEIGHT = 400;
+
 type TextStyle = Phaser.Types.GameObjects.Text.TextStyle;
 
 /** 文字を置く。日本語の上端が欠けないように、少し余白を付ける。 */

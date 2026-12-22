@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ja">
+<html lang="ja" class="menu">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -18,9 +18,66 @@
       /* 指でドラッグしたときに、ページのスクロールや拡大が起きないようにする */
       canvas {
         display: block;
+        background: #16204a;
         touch-action: none;
         user-select: none;
         -webkit-user-select: none;
+      }
+
+      /* ここから、ゲームを選ぶ画面。src/menuBackground.ts が、出ている間だけ html に menu を付ける */
+      html.menu,
+      .menu body {
+        background: #8ed8f5;
+      }
+      .menu #game,
+      .menu canvas {
+        position: relative;
+        background: transparent;
+      }
+      .menu-shapes {
+        position: fixed;
+        inset: 0;
+        overflow: hidden;
+      }
+      .menu-shapes span {
+        position: absolute;
+        top: 0;
+        width: var(--size);
+        height: var(--size);
+        background: #ffffff;
+        opacity: 0.3;
+        animation: menu-flow linear infinite;
+      }
+      .menu-shapes .circle {
+        border-radius: 50%;
+      }
+      .menu-shapes .triangle {
+        background: #fff3b0;
+        clip-path: polygon(50% 6%, 100% 94%, 0 94%);
+      }
+      .menu-shapes .square {
+        background: #4fb3dd;
+        border-radius: 18%;
+      }
+      .menu-shapes .ring {
+        box-sizing: border-box;
+        background: none;
+        border: calc(var(--size) * 0.2) solid #ffffff;
+        border-radius: 50%;
+      }
+      /* 画面の下の外から、上の外まで動くので、端で急に出たり消えたりしない */
+      @keyframes menu-flow {
+        from {
+          transform: translate(-6vw, 110vh) rotate(0deg);
+        }
+        to {
+          transform: translate(6vw, -30vh) rotate(200deg);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .menu-shapes span {
+          animation-play-state: paused;
+        }
       }
     </style>
   </head>
