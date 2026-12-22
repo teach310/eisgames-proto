@@ -2,18 +2,19 @@ import type Phaser from 'phaser';
 import { addCardButton, CARD_DEPTH, CARD_EDGE } from '../cardButton';
 import { addText, GAME_WIDTH, prefersReducedMotion } from '../common';
 import { addAnimal, addCrown, addPointingHand } from './animals';
+import { addBoardSizeSelect } from './boardSizeSelect';
 import type { Level } from './cpu';
 import { type Opponent, OPPONENTS, recommendOpponent } from './opponents';
 
 const CENTER_X = GAME_WIDTH / 2;
 const CARD_WIDTH = 640;
-const CARD_HEIGHT = 262;
-const FIRST_CARD_Y = 486;
-const CARD_STEP = 304;
+const CARD_HEIGHT = 240;
+const FIRST_CARD_Y = 526;
+const CARD_STEP = 282;
 
 /** 相手を選ぶ画面を並べる。押された相手を onChoose に渡す。 */
 export function addOpponentSelect(scene: Phaser.Scene, beaten: ReadonlySet<Level>, onChoose: (opponent: Opponent) => void) {
-  addText(scene, CENTER_X, 176, 'だれと あそぶ？', 76, {
+  addText(scene, CENTER_X, 164, 'だれと あそぶ？', 76, {
     fontStyle: 'bold',
     color: '#1c5fa8',
     stroke: '#ffffff',
@@ -21,6 +22,7 @@ export function addOpponentSelect(scene: Phaser.Scene, beaten: ReadonlySet<Level
     padding: { x: 10, y: 14 },
   }).setOrigin(0.5);
   addCrownRow(scene, beaten);
+  addBoardSizeSelect(scene, 302);
 
   const recommended = recommendOpponent(beaten);
   const lock = { isPressed: false };
@@ -60,19 +62,19 @@ export function addOpponentSelect(scene: Phaser.Scene, beaten: ReadonlySet<Level
   });
 }
 
-/** もらった王冠を並べる。3 つそろったら、大きくして星で飾る。 */
+/** もらった王冠を、右上に並べる。3 つそろったら、大きくして星で飾る。 */
 function addCrownRow(scene: Phaser.Scene, beaten: ReadonlySet<Level>) {
   const isComplete = OPPONENTS.every(({ level }) => beaten.has(level));
-  const y = 284;
+  const centerX = 520;
+  const y = 62;
   OPPONENTS.forEach(({ level }, index) => {
-    const crown = addCrown(scene, CENTER_X + (index - 1) * (isComplete ? 104 : 84), y, isComplete ? 96 : 68, beaten.has(level));
+    const crown = addCrown(scene, centerX + (index - 1) * (isComplete ? 96 : 84), y, isComplete ? 88 : 68, beaten.has(level));
     if (!isComplete || prefersReducedMotion()) return;
     scene.tweens.add({ targets: crown, y: y - 10, duration: 300, delay: index * 130, ease: 'Sine.Out', yoyo: true, repeat: -1, repeatDelay: 1600 });
   });
   if (!isComplete) return;
   for (const side of [-1, 1]) {
-    scene.add.star(CENTER_X + side * 182, y + 6, 5, 12, 25, 0xffd43b).setStrokeStyle(4, 0xffffff);
-    scene.add.star(CENTER_X + side * 228, y - 12, 5, 8, 17, 0xffd43b).setStrokeStyle(3, 0xffffff);
+    scene.add.star(centerX + side * 166, y + 4, 5, 11, 23, 0xffd43b).setStrokeStyle(4, 0xffffff);
   }
 }
 

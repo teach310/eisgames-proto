@@ -27,6 +27,8 @@ const CARD_GAP = 36;
 
 /** 「はじめる」を押したあと、続けて押した指がゲームを選ばないように待つ時間（ミリ秒） */
 const UNLOCK_WAIT = 900;
+/** 押し続けていても、待つのはここまで（ミリ秒） */
+const UNLOCK_LIMIT = 3000;
 
 /**
  * ゲームを選ぶ画面。games.ts の一覧を、絵のボタンにして並べる。
@@ -90,12 +92,15 @@ export class MenuScene extends Phaser.Scene {
 
       const lock = { isPressed: true };
       this.showGames(200, lock);
-      let timer = this.time.delayedCall(UNLOCK_WAIT, () => (lock.isPressed = false));
-      this.input.on(Phaser.Input.Events.POINTER_DOWN, () => {
-        if (!lock.isPressed || timer.getProgress() === 1) return;
-        timer.remove();
-        timer = this.time.delayedCall(UNLOCK_WAIT, () => (lock.isPressed = false));
-      });
+      // 動きの遅い端末でも待ちが延びないように、ゲームの中の時計ではなく、実際の時間で測る。
+      const unlockLater = () => window.setTimeout(() => (lock.isPressed = false), UNLOCK_WAIT);
+      let timer = unlockLater();
+      const extend = () => {
+        window.clearTimeout(timer);
+        if (lock.isPressed) timer = unlockLater();
+      };
+      document.addEventListener('pointerdown', extend);
+      window.setTimeout(() => document.removeEventListener('pointerdown', extend), UNLOCK_LIMIT);
     };
     document.addEventListener('pointerdown', press);
     document.addEventListener('pointerup', begin);

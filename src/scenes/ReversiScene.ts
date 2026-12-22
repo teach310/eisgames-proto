@@ -4,6 +4,7 @@ import { showMenuBackground } from '../menuBackground';
 import { duckMusic, playMusic } from '../music/music';
 import { addAnimal, addCrown } from '../reversi/animals';
 import { addBoardFrame } from '../reversi/boardFrame';
+import { BOARD_SIZES, loadBoardSize } from '../reversi/boardSize';
 import { addCornerMark, celebrateCorner, noticeCorner } from '../reversi/cornerEffect';
 import { chooseMove } from '../reversi/cpu';
 import {
@@ -23,7 +24,6 @@ import { loadBeaten, recordWin } from '../reversi/progress';
 import { showRoomBackground } from '../reversi/roomBackground';
 import {
   type Board,
-  BOARD_SIZE,
   countStones,
   createBoard,
   findFlips,
@@ -40,15 +40,14 @@ import { playTone } from '../sound';
 
 const CENTER_X = GAME_WIDTH / 2;
 // 幅の狭いスマホでも指で押せるように、盤は木の枠を入れて画面の幅いっぱいにする。
-const CELL_SIZE = Math.floor(672 / BOARD_SIZE);
-const BOARD_PIXELS = CELL_SIZE * BOARD_SIZE;
+// 6 と 8 のどちらでも割り切れる大きさ。マスが少ない盤では、その分マスと石が大きくなる。
+const BOARD_PIXELS = 672;
 const BOARD_LEFT = (GAME_WIDTH - BOARD_PIXELS) / 2;
 const BOARD_TOP = 408;
 /** 木の枠の外側の 1 辺 */
 const FRAME_SIZE = 716;
 const BOARD_CENTER_Y = BOARD_TOP + BOARD_PIXELS / 2;
 const FRAME_AREA = new Phaser.Geom.Rectangle(CENTER_X - FRAME_SIZE / 2, BOARD_CENTER_Y - FRAME_SIZE / 2, FRAME_SIZE, FRAME_SIZE);
-const STONE_SIZE = Math.round(CELL_SIZE * 0.82);
 /** マス目の黒い線の太さ */
 const LINE_WIDTH = 3;
 
@@ -81,7 +80,7 @@ export class ReversiScene extends Phaser.Scene {
   static readonly KEY = 'reversi';
 
   private opponent: Opponent = OPPONENTS[0];
-  private board: Board = createBoard();
+  private board: Board = createBoard(loadBoardSize());
   /** 遊ぶ人が打つ直前の盤。「もどす」で、うしろから 1 つずつ取り出す。 */
   private history: Board[] = [];
   /** 遊ぶ人が打てるときだけ true。演出中や、相手の番は false */
@@ -116,7 +115,7 @@ export class ReversiScene extends Phaser.Scene {
   }
 
   preload() {
-    prepareFlip(this, STONE_SIZE);
+    BOARD_SIZES.forEach((size) => prepareFlip(this, stoneSizeOf(size)));
   }
 
   create() {
@@ -146,7 +145,7 @@ export class ReversiScene extends Phaser.Scene {
     this.clearScreen();
     this.hideBackground = showRoomBackground();
     playMusic(this, 'room');
-    this.board = createBoard();
+    this.board = createBoard(loadBoardSize());
     this.history = [];
     this.isOver = false;
 
@@ -192,6 +191,7 @@ export class ReversiScene extends Phaser.Scene {
   }
 
   private createBoardView() {
+    const { cellSize } = this;
     addBoardFrame(this, CENTER_X, BOARD_CENTER_Y, BOARD_PIXELS, FRAME_SIZE);
     // 黒い板の上に緑のマスをすき間をあけて並べ、すき間を黒い線に見せる。
     const boardSize = BOARD_PIXELS + LINE_WIDTH + 5;
@@ -200,26 +200,25 @@ export class ReversiScene extends Phaser.Scene {
     this.openDots = [];
     this.stones = [];
     this.board.cells.forEach((_, index) => {
-      const { x, y } = cellCenter(index);
+      const { x, y } = this.cellCenter(index);
       const tile = this.add
-        .rectangle(x, y, CELL_SIZE - LINE_WIDTH, CELL_SIZE - LINE_WIDTH, BOARD_COLOR)
+        .rectangle(x, y, cellSize - LINE_WIDTH, cellSize - LINE_WIDTH, BOARD_COLOR)
         // 絵より少し広く、線の上まで反応させる。
         .setInteractive({
-          hitArea: new Phaser.Geom.Rectangle(-LINE_WIDTH / 2, -LINE_WIDTH / 2, CELL_SIZE, CELL_SIZE),
+          hitArea: new Phaser.Geom.Rectangle(-LINE_WIDTH / 2, -LINE_WIDTH / 2, cellSize, cellSize),
           hitAreaCallback: Phaser.Geom.Rectangle.Contains,
           useHandCursor: true,
         });
       tile.on(Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN, () => this.pressTile(index));
       this.tiles.push(tile);
-      this.openDots.push(this.add.circle(x, y, CELL_SIZE * 0.11, OPEN_DOT_COLOR).setVisible(false));
+      this.openDots.push(this.add.circle(x, y, cellSize * 0.11, OPEN_DOT_COLOR).setVisible(false));
     });
-    // 盤の目印の点。端から 2 マス目の角に 4 つ置く。
-    for (const col of [2, BOARD_SIZE - 2]) {
-      for (const row of [2, BOARD_SIZE - 2]) {
-        this.add.circle(BOARD_LEFT + col * CELL_SIZE, BOARD_TOP + row * CELL_SIZE, 7, LINE_COLOR);
-      }
+    // 盤の目印の点。8x8 のときだけ、端から 2 マス目の角に 4 つ置く。
+    const dots = this.board.size === 8 ? [2, 6] : [];
+    for (const col of dots) {
+      for (const row of dots) this.add.circle(BOARD_LEFT + col * cellSize, BOARD_TOP + row * cellSize, 7, LINE_COLOR);
     }
-    this.lastMark = this.add.circle(0, 0, CELL_SIZE * 0.08, 0xe03131);
+    this.lastMark = this.add.circle(0, 0, cellSize * 0.08, 0xe03131);
   }
 
   /** 今の盤のとおりに、石と帯を並べ直す。 */
@@ -227,8 +226,8 @@ export class ReversiScene extends Phaser.Scene {
     this.stones.forEach((stone) => stone?.destroy());
     this.stones = this.board.cells.map((cell, index) => {
       if (cell === null) return null;
-      const { x, y } = cellCenter(index);
-      return addStone(this, x, y, cell, STONE_SIZE);
+      const { x, y } = this.cellCenter(index);
+      return addStone(this, x, y, cell, stoneSizeOf(this.board.size));
     });
     this.cornerMarks.forEach((mark) => mark.destroy());
     this.cornerMarks.clear();
@@ -324,8 +323,8 @@ export class ReversiScene extends Phaser.Scene {
     const count = countStones(this.board);
     this.board = placeStone(this.board, index, stone);
 
-    const { x, y } = cellCenter(index);
-    const placed = addStone(this, x, y, stone, STONE_SIZE);
+    const { x, y } = this.cellCenter(index);
+    const placed = addStone(this, x, y, stone, stoneSizeOf(this.board.size));
     this.stones[index] = placed;
     count[stone] += 1;
     this.showScore(count);
@@ -342,7 +341,7 @@ export class ReversiScene extends Phaser.Scene {
       const image = this.stones[flipped];
       if (image) {
         this.children.bringToTop(image);
-        flipStone(this, image, stone, STONE_SIZE);
+        flipStone(this, image, stone, stoneSizeOf(this.board.size));
       }
       count[stone] += 1;
       count[opponentOf(stone)] -= 1;
@@ -356,7 +355,7 @@ export class ReversiScene extends Phaser.Scene {
 
   /** 角に置いたとき。遊ぶ人なら石が高いところからどんと着地して、星がはじける。 */
   private async landOnCorner(index: number, stone: Stone, placed: Image) {
-    const { x, y } = cellCenter(index);
+    const { x, y } = this.cellCenter(index);
     const isPlayer = stone === 'black';
     if (isPlayer && !prefersReducedMotion()) {
       this.tweens.add({ targets: placed, scale: { from: 2.6, to: 1 }, duration: 240, ease: 'Cubic.In' });
@@ -365,19 +364,19 @@ export class ReversiScene extends Phaser.Scene {
       this.tweens.add({ targets: placed, scale: { from: 1.5, to: 1 }, duration: 220, ease: 'Back.Out' });
     }
     duckMusic(isPlayer ? 1 : 0.5);
-    this.temporaryParts = isPlayer ? celebrateCorner(this, x, y, FRAME_AREA, index < BOARD_SIZE) : noticeCorner(this, x, y, FRAME_AREA);
+    this.temporaryParts = isPlayer ? celebrateCorner(this, x, y, FRAME_AREA, index < this.board.size) : noticeCorner(this, x, y, FRAME_AREA);
     this.markCorner(index);
     this.showLastMark(index);
     await this.wait(isPlayer ? 950 : 700);
   }
 
   private markCorner(index: number) {
-    const { x, y } = cellCenter(index);
-    this.cornerMarks.set(index, addCornerMark(this, x, y, CELL_SIZE));
+    const { x, y } = this.cellCenter(index);
+    this.cornerMarks.set(index, addCornerMark(this, x, y, this.cellSize));
   }
 
   private showLastMark(index: number) {
-    const { x, y } = cellCenter(index);
+    const { x, y } = this.cellCenter(index);
     this.children.bringToTop(this.lastMark.setPosition(x, y).setVisible(true));
   }
 
@@ -410,7 +409,7 @@ export class ReversiScene extends Phaser.Scene {
     this.stopFlow();
     this.removeTemporaryParts();
     this.hideOpenTiles();
-    this.tiles.forEach((tile, index) => tile.setX(cellCenter(index).x));
+    this.tiles.forEach((tile, index) => tile.setX(this.cellCenter(index).x));
     this.board = previous;
     this.showBoard();
     playTone(this, 494, 0.12);
@@ -433,7 +432,7 @@ export class ReversiScene extends Phaser.Scene {
 
   /** 置けないマスを押したとき。しかられた感じにならないよう、左右に小さく揺らすだけにする。 */
   private wobble(index: number) {
-    const { x } = cellCenter(index);
+    const { x } = this.cellCenter(index);
     const tile = this.tiles[index];
     if (tile.x !== x) return; // もう揺れている
     const targets = [tile, this.stones[index], this.cornerMarks.get(index)].filter((target) => target != null);
@@ -516,6 +515,18 @@ export class ReversiScene extends Phaser.Scene {
 
   // ---- 部品 ----
 
+  private get cellSize() {
+    return BOARD_PIXELS / this.board.size;
+  }
+
+  private cellCenter(index: number) {
+    const { size } = this.board;
+    return {
+      x: BOARD_LEFT + ((index % size) + 0.5) * this.cellSize,
+      y: BOARD_TOP + (Math.floor(index / size) + 0.5) * this.cellSize,
+    };
+  }
+
   /** 対戦画面の、木札の形の「やめる」 */
   private addPlateQuitButton() {
     addPlateButton(this, {
@@ -572,11 +583,9 @@ export class ReversiScene extends Phaser.Scene {
   }
 }
 
-function cellCenter(index: number) {
-  return {
-    x: BOARD_LEFT + ((index % BOARD_SIZE) + 0.5) * CELL_SIZE,
-    y: BOARD_TOP + (Math.floor(index / BOARD_SIZE) + 0.5) * CELL_SIZE,
-  };
+/** 石の直径 */
+function stoneSizeOf(boardSize: number) {
+  return Math.round((BOARD_PIXELS / boardSize) * 0.82);
 }
 
 /** 2 色の帯。左が黒、右が白。長いほうが多い。 */

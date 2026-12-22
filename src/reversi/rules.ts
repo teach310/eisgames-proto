@@ -1,12 +1,10 @@
 // リバーシのルール。画面のことは何も知らない、計算だけの関数を置く。
 
-/** 盤の 1 辺のマスの数。4 以上の偶数にする。変えると、マスの大きさも自動で変わる。 */
-export const BOARD_SIZE = 8;
-
 /** 石の種類。黒が遊ぶ人で先手、白がコンピューター。 */
 export type Stone = 'black' | 'white';
 
 export interface Board {
+  /** 1 辺のマスの数。偶数にする。 */
   readonly size: number;
   /** 左上から右へ、上の段から順に並べたマス。空きは null */
   readonly cells: readonly (Stone | null)[];
@@ -21,7 +19,7 @@ export function opponentOf(stone: Stone): Stone {
 }
 
 /** 真ん中に 4 つ置いた、はじめの盤を作る。 */
-export function createBoard(size = BOARD_SIZE): Board {
+export function createBoard(size: number): Board {
   const cells = new Array<Stone | null>(size * size).fill(null);
   const middle = size / 2;
   cells[(middle - 1) * size + middle - 1] = 'white';

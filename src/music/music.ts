@@ -5,7 +5,7 @@ import { type SongName, SONGS } from './songs';
 // BGM を鳴らす。同時に鳴らす曲は 1 つだけで、画面を移るときは、前の曲を小さくしながら次の曲を大きくする。
 
 /** 曲の大きさ。石を置く音などの効果音（0.25）より控えめにする。 */
-const VOLUMES: Record<SongName, number> = { menu: 0.12, room: 0.12 };
+const VOLUMES: Record<SongName, number> = { menu: 0.1, room: 0.09 };
 /** 控えめに鳴らすときの大きさ（ふだんの何倍か） */
 const SOFT = 0.35;
 /** 大きさがなめらかに変わる速さ（秒）。この 5 倍ほどたつと、ほぼ変わり終わる。 */
@@ -90,9 +90,14 @@ class MusicPlayer {
   /** ページが隠れたら必ず止め、戻ったら続きから鳴らす。 */
   private followPage() {
     const { context } = this.sound;
-    const pause = () => void context.suspend().catch(() => {});
+    const pause = () => {
+      // Phaser は、ページが前にあると思っている間、止まった音を毎コマ動かし直す。それを防ぐ印。
+      this.sound.gameLostFocus = true;
+      context.suspend().catch(() => {});
+    };
     const resume = () => {
       if (document.hidden) return;
+      this.sound.gameLostFocus = false;
       this.timeAtReturn = context.currentTime;
       if (context.state !== 'running') context.resume().catch(() => {});
     };

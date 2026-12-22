@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { type Board, countStones, createBoard, findFlips, findMoves, findNextTurn, findWinner, isCorner, placeStone } from './rules';
+import { type Board, countStones, createBoard, findFlips, findMoves, findNextTurn, findWinner, isCorner, placeStone, type Stone } from './rules';
 
 /** 絵から盤を作る。b = 黒、w = 白、. = 空き */
 function parse(...rows: string[]): Board {
@@ -9,22 +9,25 @@ function parse(...rows: string[]): Board {
 
 describe('はじめの盤', () => {
   test('8x8 で、2 つずつ置いてある', () => {
-    const board = createBoard();
+    const board = createBoard(8);
     expect(board.cells).toHaveLength(64);
     expect(countStones(board)).toEqual({ black: 2, white: 2 });
   });
 
   test('真ん中の左上と右下が白、右上と左下が黒', () => {
-    const { cells } = createBoard();
+    const { cells } = createBoard(8);
     expect([cells[27], cells[28], cells[35], cells[36]]).toEqual(['white', 'black', 'black', 'white']);
   });
 
   test('黒が置けるのは 4 か所', () => {
-    expect(findMoves(createBoard(), 'black')).toEqual([19, 26, 37, 44]);
+    expect(findMoves(createBoard(8), 'black')).toEqual([19, 26, 37, 44]);
   });
 
-  test('盤の大きさを変えられる', () => {
-    expect(createBoard(6).cells).toHaveLength(36);
+  test('6x6 でも、真ん中に 2 つずつ置いてある', () => {
+    const board = createBoard(6);
+    expect(board.cells).toHaveLength(36);
+    expect(countStones(board)).toEqual({ black: 2, white: 2 });
+    expect([14, 15, 20, 21].map((index) => board.cells[index])).toEqual(['white', 'black', 'black', 'white']);
     expect(findMoves(createBoard(6), 'black')).toEqual([8, 13, 22, 27]);
   });
 });
@@ -65,21 +68,21 @@ describe('ひっくり返し', () => {
   });
 
   test('石のあるマスや、はさめないマスには置けない', () => {
-    const board = createBoard();
+    const board = createBoard(8);
     expect(findFlips(board, 14, 'black')).toEqual([]);
     expect(() => placeStone(board, 0, 'black')).toThrow();
   });
 
   test('元の盤は変わらない（もどすときに使うため）', () => {
-    const board = createBoard();
+    const board = createBoard(8);
     placeStone(board, 19, 'black');
-    expect(board).toEqual(createBoard());
+    expect(board).toEqual(createBoard(8));
   });
 });
 
 describe('次の番', () => {
   test('ふつうは相手の番になる', () => {
-    expect(findNextTurn(placeStone(createBoard(), 19, 'black'), 'black')).toEqual({ turn: 'white', resting: null });
+    expect(findNextTurn(placeStone(createBoard(8), 19, 'black'), 'black')).toEqual({ turn: 'white', resting: null });
   });
 
   test('相手に置けるところがなければ、相手はおやすみで、続けて打つ', () => {
@@ -106,6 +109,20 @@ describe('次の番', () => {
   test('盤がうまったら終わる', () => {
     expect(findNextTurn(parse('bw', 'wb'), 'black').turn).toBeNull();
   });
+});
+
+test.each([6, 8])('%d マスの盤で最後まで打つと、どちらも置けなくなって終わる', (size) => {
+  let board = createBoard(size);
+  let turn: Stone | null = 'black';
+  let moves = 0;
+  while (turn) {
+    board = placeStone(board, findMoves(board, turn)[0], turn);
+    turn = findNextTurn(board, turn).turn;
+    moves += 1;
+  }
+  const { black, white } = countStones(board);
+  expect(black + white).toBe(moves + 4);
+  expect([findMoves(board, 'black'), findMoves(board, 'white')]).toEqual([[], []]);
 });
 
 test('多いほうが勝ちで、同じ数なら引き分け', () => {

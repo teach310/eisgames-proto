@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { BOARD_SIZES } from './boardSize';
 import { chooseMove, type Level } from './cpu';
 import { type Board, createBoard, findFlips, findMoves, findNextTurn, findWinner, placeStone, type Stone } from './rules';
 
@@ -30,11 +31,11 @@ function createRandom(seed: number) {
 }
 
 /** 先手（黒）が勝った割合。引き分けは勝ちに入れない。 */
-function measureWinRate(black: Player, white: Player, games = 1000): number {
+function measureWinRate(size: number, black: Player, white: Player, games = 1000): number {
   const random = createRandom(1);
   let wins = 0;
   for (let i = 0; i < games; i++) {
-    let board = createBoard();
+    let board = createBoard(size);
     let turn: Stone | null = 'black';
     while (turn) {
       board = placeStone(board, (turn === 'black' ? black : white)(board, turn, random), turn);
@@ -45,14 +46,14 @@ function measureWinRate(black: Player, white: Player, games = 1000): number {
   return wins / games;
 }
 
-describe('強さ（先手が遊ぶ人、後手がコンピューター）', () => {
+describe.each(BOARD_SIZES)('%d マスの盤での強さ（先手が遊ぶ人、後手がコンピューター）', (size) => {
   const rates = Object.fromEntries(
     (['weak', 'normal', 'strong'] as const).map((level) => [
       level,
-      { random: measureWinRate(randomPlayer, cpu(level)), greedy: measureWinRate(greedyPlayer, cpu(level)) },
+      { random: measureWinRate(size, randomPlayer, cpu(level)), greedy: measureWinRate(size, greedyPlayer, cpu(level)) },
     ]),
   );
-  console.table(rates);
+  console.log(size, JSON.stringify(rates));
 
   test('「よわい」には、でたらめに打ってもたいてい勝てる', () => {
     expect(rates.weak.random).toBeGreaterThan(0.85);
@@ -66,12 +67,12 @@ describe('強さ（先手が遊ぶ人、後手がコンピューター）', () =
 
   test('「つよい」は「ふつう」より勝ちにくい', () => {
     expect(rates.strong.random).toBeLessThan(rates.normal.random - 0.1);
-    expect(measureWinRate(cpu('normal'), cpu('strong'))).toBeLessThan(0.4);
+    expect(measureWinRate(size, cpu('normal'), cpu('strong'))).toBeLessThan(0.4);
   });
 });
 
 test('「つよい」は、取れる角があれば取る', () => {
-  const { size, cells: start } = createBoard();
+  const { size, cells: start } = createBoard(8);
   const cells = [...start];
   cells[1] = 'black';
   cells[2] = 'white';

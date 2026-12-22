@@ -15,7 +15,7 @@ export interface Opponent {
 export const OPPONENTS: Opponent[] = [
   { level: 'weak', name: 'ひよこ', animal: 'chick', size: 120, colors: { edge: 0xffc531, side: 0xc08600 } },
   { level: 'normal', name: 'いぬ', animal: 'dog', size: 165, colors: { edge: 0x3f9ae8, side: 0x1b5f9e } },
-  { level: 'strong', name: 'らいおん', animal: 'lion', size: 212, colors: { edge: 0xf3702a, side: 0xa8410b } },
+  { level: 'strong', name: 'らいおん', animal: 'lion', size: 192, colors: { edge: 0xf3702a, side: 0xa8410b } },
 ];
 
 /** おすすめの相手。まだ勝っていない中で一番弱い相手。全部に勝ったら、一番強い相手。 */

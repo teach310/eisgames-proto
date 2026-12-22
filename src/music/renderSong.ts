@@ -2,8 +2,8 @@ import { type Instrument, readSong, type Song } from './songs';
 
 /** 楽器の音色。[元の高さの何倍か, 強さ, 消えるまでの秒数] を重ねて作る。高い成分ほど早く消す。 */
 const TIMBRES: Record<Instrument, [ratio: number, level: number, seconds: number][]> = {
-  koto: [[1, 1, 1.9], [2, 0.42, 1.1], [3, 0.2, 0.6], [5, 0.07, 0.25]],
-  marimba: [[1, 1, 0.75], [4, 0.2, 0.14]],
+  koto: [[1, 1, 3], [2, 0.42, 1.7], [3, 0.2, 0.8], [5, 0.07, 0.3]],
+  marimba: [[1, 1, 1.1], [4, 0.2, 0.16]],
   bass: [[1, 1, 0.6], [2, 0.4, 0.35]],
   wood: [[1, 1, 0.06], [1.5, 0.5, 0.04]],
 };
