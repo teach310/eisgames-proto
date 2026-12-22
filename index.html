@@ -79,6 +79,57 @@
           animation-play-state: paused;
         }
       }
+
+      /* ここから、リバーシの対戦画面。src/reversi/roomBackground.ts が、出ている間だけ html に in-room を付ける */
+      html.in-room,
+      .in-room body {
+        background: #fdf3dc;
+      }
+      .in-room #game,
+      .in-room canvas {
+        position: relative;
+        background: transparent;
+      }
+      .room {
+        position: fixed;
+        inset: 0;
+        overflow: hidden;
+      }
+      .room span {
+        position: absolute;
+        background-size: contain;
+        background-repeat: no-repeat;
+      }
+      .room .paper {
+        inset: 0;
+        background-size: auto;
+        background-repeat: repeat;
+      }
+      /* 青海波は下ほど濃く、上に向かって和紙に溶け込ませる */
+      .room .waves {
+        inset: 0;
+        background-size: auto;
+        background-position: center bottom;
+        background-repeat: repeat;
+        opacity: 0.3;
+        -webkit-mask-image: linear-gradient(to top, #000, transparent 75%);
+        mask-image: linear-gradient(to top, #000, transparent 75%);
+      }
+      .room .cloud {
+        width: clamp(170px, 42vmin, 380px);
+        aspect-ratio: 350 / 144;
+        opacity: 0.85;
+      }
+      .room .top-left { top: -2vmin; left: -6vmin; }
+      .room .top-right { top: 3vmin; right: -12vmin; }
+      .room .bottom-left { bottom: -3vmin; left: -10vmin; }
+      .room .bottom-right { bottom: 0; right: -8vmin; }
+      .room .ball {
+        width: clamp(52px, 14vmin, 130px);
+        aspect-ratio: 1;
+      }
+      .room .left { bottom: 2vmin; left: 4vmin; }
+      .room .right { bottom: 2.5vmin; right: 4vmin; }
     </style>
   </head>
   <body>

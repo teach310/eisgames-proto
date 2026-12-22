@@ -2,11 +2,24 @@ import Phaser from 'phaser';
 import { addButton, addText, GAME_HEIGHT, GAME_WIDTH, MENU_KEY, prefersReducedMotion } from '../common';
 import { showMenuBackground } from '../menuBackground';
 import { addAnimal, addCrown } from '../reversi/animals';
+import { addBoardFrame } from '../reversi/boardFrame';
 import { addCornerMark, celebrateCorner, noticeCorner } from '../reversi/cornerEffect';
 import { chooseMove } from '../reversi/cpu';
+import {
+  ACTIVE_EDGE,
+  addOutlinedText,
+  addPlateButton,
+  INDIGO,
+  INK,
+  PAPER,
+  PLATES,
+  VERMILION,
+  WOOD_EDGE,
+} from '../reversi/japaneseStyle';
 import { type Opponent, OPPONENTS } from '../reversi/opponents';
 import { addOpponentSelect } from '../reversi/opponentSelect';
 import { loadBeaten, recordWin } from '../reversi/progress';
+import { showRoomBackground } from '../reversi/roomBackground';
 import {
   type Board,
   BOARD_SIZE,
@@ -25,18 +38,21 @@ import { addStone, flipStone, prepareFlip } from '../reversi/stone';
 import { isMuted, playTone, toggleMute } from '../sound';
 
 const CENTER_X = GAME_WIDTH / 2;
-// 幅の狭いスマホでも指で押せるように、盤は画面の幅いっぱいに近い大きさにする。
-const CELL_SIZE = Math.floor(704 / BOARD_SIZE);
+// 幅の狭いスマホでも指で押せるように、盤は木の枠を入れて画面の幅いっぱいにする。
+const CELL_SIZE = Math.floor(672 / BOARD_SIZE);
 const BOARD_PIXELS = CELL_SIZE * BOARD_SIZE;
 const BOARD_LEFT = (GAME_WIDTH - BOARD_PIXELS) / 2;
-const BOARD_TOP = 398;
+const BOARD_TOP = 408;
+/** 木の枠の外側の 1 辺 */
+const FRAME_SIZE = 716;
 const BOARD_CENTER_Y = BOARD_TOP + BOARD_PIXELS / 2;
+const FRAME_AREA = new Phaser.Geom.Rectangle(CENTER_X - FRAME_SIZE / 2, BOARD_CENTER_Y - FRAME_SIZE / 2, FRAME_SIZE, FRAME_SIZE);
 const STONE_SIZE = Math.round(CELL_SIZE * 0.82);
 /** マス目の黒い線の太さ */
 const LINE_WIDTH = 3;
 
-const TURN_Y = 206;
-const SCORE_BAR = { x: 40, y: 312, width: 640, height: 60 };
+const TURN_Y = 204;
+const SCORE_BAR = { x: 40, y: 304, width: 640, height: 60 };
 
 /** 帯の上の数字。片方の色だけになっても読めるように、反対の色で縁取る。 */
 const SCORE_STYLES = {
@@ -51,7 +67,6 @@ const OPEN_TILE_COLOR = 0x35a562;
 const OPEN_DOT_COLOR = 0xc5eba0;
 /** 多さの帯の色 */
 const STONE_COLORS: Record<Stone, number> = { black: 0x141414, white: 0xfafafa };
-const ACTIVE_COLOR = 0xffe066;
 
 // 待ち時間（ミリ秒）
 const FLIP_INTERVAL = 260;
@@ -91,10 +106,9 @@ export class ReversiScene extends Phaser.Scene {
   private cornerMarks = new Map<number, Phaser.GameObjects.Container>();
   /** 「おやすみ」の知らせや角の演出など、しばらくすると消えるもの */
   private temporaryParts: Phaser.GameObjects.GameObject[] = [];
-  /** 相手選びの画面で、後ろを流れる図形を片付ける関数 */
+  /** 今の画面の後ろに出している背景を片付ける関数 */
   private hideBackground: (() => void) | null = null;
-  private undoButton!: Phaser.GameObjects.Rectangle;
-  private undoLabel!: Phaser.GameObjects.Text;
+  private undoButton!: Phaser.GameObjects.Container;
 
   constructor() {
     super(ReversiScene.KEY);
@@ -127,16 +141,24 @@ export class ReversiScene extends Phaser.Scene {
 
   private startMatch() {
     this.clearScreen();
+    this.hideBackground = showRoomBackground();
     this.board = createBoard();
     this.history = [];
     this.isOver = false;
 
-    this.addTopButtons(() => this.showOpponentSelect());
+    this.addPlateTopButtons();
     this.createTurnPanel();
     this.createScoreBar();
     this.createBoardView();
-    this.undoButton = addButton(this, CENTER_X, 1190, 420, 116, () => this.undo());
-    this.undoLabel = addText(this, CENTER_X, 1190, 'もどす', 50, { fontStyle: 'bold' }).setOrigin(0.5);
+    this.undoButton = addPlateButton(this, {
+      x: CENTER_X,
+      y: 1202,
+      width: 420,
+      height: 108,
+      colors: PLATES.blue,
+      content: { text: 'もどす', fontSize: 50 },
+      onClick: () => this.undo(),
+    });
 
     this.showBoard();
     this.startBlackTurn();
@@ -152,8 +174,8 @@ export class ReversiScene extends Phaser.Scene {
     };
     // 相手の石が白だと分かるように、顔のわきに小さく添える。
     addStone(this, GAME_WIDTH - 156, TURN_Y + 52, 'white', 44);
-    this.turnText = addText(this, CENTER_X, 188, '', 42, { fontStyle: 'bold' }).setOrigin(0.5);
-    this.hintText = addText(this, CENTER_X, 254, 'ひかる ところを おしてね', 28, { color: '#ffe066' }).setOrigin(0.5);
+    this.turnText = addOutlinedText(this, CENTER_X, 186, '', 42, INK);
+    this.hintText = addOutlinedText(this, CENTER_X, 252, 'ひかる ところを おしてね', 28, INDIGO);
   }
 
   private createScoreBar() {
@@ -166,8 +188,9 @@ export class ReversiScene extends Phaser.Scene {
   }
 
   private createBoardView() {
+    addBoardFrame(this, CENTER_X, BOARD_CENTER_Y, BOARD_PIXELS, FRAME_SIZE);
     // 黒い板の上に緑のマスをすき間をあけて並べ、すき間を黒い線に見せる。
-    const boardSize = BOARD_PIXELS + LINE_WIDTH + 10;
+    const boardSize = BOARD_PIXELS + LINE_WIDTH + 5;
     this.add.rectangle(CENTER_X, BOARD_CENTER_Y, boardSize, boardSize, LINE_COLOR);
     this.tiles = [];
     this.openDots = [];
@@ -229,19 +252,19 @@ export class ReversiScene extends Phaser.Scene {
     drawRatioBar(this.scoreBar, x, y, width, height, this.blackRatio.value);
   }
 
-  /** 番になったほうを黄色い枠で囲んではずませ、待っているほうを小さくする。 */
+  /** 番になったほうを朱色の枠で囲んではずませ、待っているほうを小さくする。 */
   private showTurn(turn: Stone) {
     for (const stone of ['black', 'white'] as const) {
       const { tile, face } = this.turnIcons[stone];
       const isActive = stone === turn;
       this.tweens.killTweensOf(face);
       face.setY(TURN_Y).setScale(isActive ? 1 : 0.7);
-      tile.setAlpha(isActive ? 1 : 0.6).setStrokeStyle(isActive ? 8 : 0, ACTIVE_COLOR);
+      tile.setStrokeStyle(isActive ? 10 : 6, isActive ? ACTIVE_EDGE : WOOD_EDGE);
       if (isActive) this.bounce(face);
     }
     this.turnText
       .setText(turn === 'black' ? '◀ きみの ばん' : 'あいての ばん ▶')
-      .setColor(turn === 'black' ? '#ffe066' : '#ffffff');
+      .setColor(turn === 'black' ? VERMILION : INDIGO);
     this.hintText.setVisible(turn === 'black' && this.history.length === 0);
   }
 
@@ -337,7 +360,7 @@ export class ReversiScene extends Phaser.Scene {
     } else {
       this.tweens.add({ targets: placed, scale: { from: 1.5, to: 1 }, duration: 220, ease: 'Back.Out' });
     }
-    this.temporaryParts = isPlayer ? celebrateCorner(this, x, y, index < BOARD_SIZE) : noticeCorner(this, x, y);
+    this.temporaryParts = isPlayer ? celebrateCorner(this, x, y, FRAME_AREA, index < BOARD_SIZE) : noticeCorner(this, x, y, FRAME_AREA);
     this.markCorner(index);
     this.showLastMark(index);
     await this.wait(isPlayer ? 950 : 700);
@@ -356,12 +379,12 @@ export class ReversiScene extends Phaser.Scene {
   private async showResting(resting: Stone) {
     const y = BOARD_CENTER_Y;
     this.temporaryParts = [
-      this.add.rectangle(CENTER_X, y, 600, 420, 0x16204a, 0.95).setRounded(36).setStrokeStyle(6, 0xffffff),
+      this.add.rectangle(CENTER_X, y, 600, 420, PAPER, 0.97).setRounded(36).setStrokeStyle(8, WOOD_EDGE),
       this.addTile(CENTER_X, y - 85, 180),
       addStone(this, CENTER_X, y - 85, resting, 130),
-      addText(this, CENTER_X + 150, y - 140, 'ぐう', 40, { color: '#b8c4f0' }).setOrigin(0.5),
-      addText(this, CENTER_X, y + 65, `${resting === 'black' ? 'きみ' : 'あいて'}は おやすみ`, 56, { fontStyle: 'bold' }).setOrigin(0.5),
-      addText(this, CENTER_X, y + 145, 'おける ところが ないよ', 34, { color: '#dbe3ff' }).setOrigin(0.5),
+      addText(this, CENTER_X + 150, y - 140, 'ぐう', 40, { color: INDIGO }).setOrigin(0.5),
+      addText(this, CENTER_X, y + 65, `${resting === 'black' ? 'きみ' : 'あいて'}は おやすみ`, 56, { fontStyle: 'bold', color: INK }).setOrigin(0.5),
+      addText(this, CENTER_X, y + 145, 'おける ところが ないよ', 34, { color: INK }).setOrigin(0.5),
     ];
     playTone(this, 440, 0.25);
     playTone(this, 330, 0.35, 0.25);
@@ -393,7 +416,6 @@ export class ReversiScene extends Phaser.Scene {
   private updateUndoButton() {
     const alpha = this.history.length > 0 && !this.isOver ? 1 : 0.35;
     this.undoButton.setAlpha(alpha);
-    this.undoLabel.setAlpha(alpha);
   }
 
   private hideOpenTiles() {
@@ -428,19 +450,19 @@ export class ReversiScene extends Phaser.Scene {
     const { name, animal, level } = this.opponent;
     if (winner === 'black') recordWin(level);
     const count = countStones(this.board);
-    // 下の盤やボタンを押せないように、全体をおおう。
-    this.add.rectangle(CENTER_X, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x16204a).setInteractive();
+    this.clearScreen();
+    this.hideBackground = showRoomBackground();
 
     const [title, message] = {
       black: ['やったね！', 'きみの かち'],
       white: ['たのしかったね！', `${name}の かち`],
       draw: ['すごい！', 'おなじ かず'],
     }[winner ?? 'draw'];
-    addText(this, CENTER_X, 170, title, 80, { fontStyle: 'bold', color: '#ffe066' }).setOrigin(0.5);
-    addText(this, CENTER_X, 275, message, 46, { fontStyle: 'bold' }).setOrigin(0.5);
+    addOutlinedText(this, CENTER_X, 170, title, 80, VERMILION);
+    addOutlinedText(this, CENTER_X, 275, message, 46, INK);
 
     // 盤と同じ緑の上に、自分の石と、相手の顔を並べる。勝ったほうは少し大きくする。
-    this.add.rectangle(CENTER_X, 455, 560, 230, BOARD_COLOR).setRounded(28);
+    this.add.rectangle(CENTER_X, 455, 560, 230, BOARD_COLOR).setRounded(28).setStrokeStyle(12, 0xcf9752);
     this.bounce(addStone(this, 190, 452, 'black', winner === 'white' ? 110 : 150));
     this.bounce(addAnimal(this, 530, 452, animal, winner === 'black' ? 140 : 190), 250);
     addStone(this, 456, 524, 'white', 48);
@@ -450,13 +472,11 @@ export class ReversiScene extends Phaser.Scene {
     addText(this, 85, 648, String(count.black), 54, SCORE_STYLES.black).setOrigin(0, 0.5);
     addText(this, 635, 648, String(count.white), 54, SCORE_STYLES.white).setOrigin(1, 0.5);
 
-    const addChoice = (y: number, height: number, label: string, fontSize: number, onClick: () => void, colors: number[] = []) => {
-      addButton(this, CENTER_X, y, 520, height, onClick, ...colors);
-      addText(this, CENTER_X, y, label, fontSize, { fontStyle: 'bold' }).setOrigin(0.5);
-    };
-    addChoice(810, 150, 'もういっかい', 60, () => this.startMatch(), [0xd9480f, 0xa33409]);
-    addChoice(970, 110, 'ほかの あいて', 42, () => this.showOpponentSelect());
-    addChoice(1110, 110, 'ほかの ゲーム', 42, () => this.scene.start(MENU_KEY));
+    const addChoice = (y: number, height: number, text: string, fontSize: number, colors: typeof PLATES.red, onClick: () => void) =>
+      addPlateButton(this, { x: CENTER_X, y, width: 520, height, colors, content: { text, fontSize }, onClick });
+    addChoice(810, 144, 'もういっかい', 60, PLATES.red, () => this.startMatch());
+    addChoice(970, 108, 'ほかの あいて', 42, PLATES.blue, () => this.showOpponentSelect());
+    addChoice(1110, 108, 'ほかの ゲーム', 42, PLATES.green, () => this.scene.start(MENU_KEY));
 
     const melody = winner === 'white' ? [523, 587, 659] : [523, 659, 784, 1047];
     melody.forEach((frequency, i) => playTone(this, frequency, 0.3, i * 0.15));
@@ -473,14 +493,16 @@ export class ReversiScene extends Phaser.Scene {
 
   private dropConfetti() {
     for (let i = 0; i < 40; i++) {
-      const color = Phaser.Utils.Array.GetRandom([0xffd43b, 0xff8787, 0x63e6be, 0x74c0fc]);
-      const paper = this.add.rectangle(Phaser.Math.Between(20, GAME_WIDTH - 20), -30, 16, 24, color);
+      const color = Phaser.Utils.Array.GetRandom([0xd8432b, 0x2f659c, 0xe0a21a, 0x5c8a35, 0xe88aa5]);
+      const paper = this.add.rectangle(Phaser.Math.Between(20, GAME_WIDTH - 20), -30, 16, 24, color).setAlpha(0);
       this.tweens.add({
         targets: paper,
         y: GAME_HEIGHT + 30,
         angle: Phaser.Math.Between(180, 720),
         delay: Phaser.Math.Between(0, 1200),
         duration: Phaser.Math.Between(1800, 3200),
+        // 上下の端で急に切れて見えないように、端に近いほど薄くする。
+        onUpdate: () => paper.setAlpha(Phaser.Math.Clamp(Math.min(paper.y, GAME_HEIGHT - paper.y) / 100, 0, 1)),
         onComplete: () => paper.destroy(),
       });
     }
@@ -488,6 +510,36 @@ export class ReversiScene extends Phaser.Scene {
 
   // ---- 部品 ----
 
+  /** 対戦画面の、木札の形の「やめる」と音のボタン */
+  private addPlateTopButtons() {
+    addPlateButton(this, {
+      x: 120,
+      y: 58,
+      width: 190,
+      height: 80,
+      colors: PLATES.wood,
+      content: { text: 'やめる', fontSize: 36 },
+      onClick: () => this.showOpponentSelect(),
+    });
+    const icon = this.add.graphics();
+    const draw = () => drawSpeaker(icon, isMuted(), 0x3d2616);
+    draw();
+    addPlateButton(this, {
+      x: GAME_WIDTH - 85,
+      y: 58,
+      width: 120,
+      height: 80,
+      colors: PLATES.wood,
+      content: icon,
+      onClick: () => {
+        toggleMute();
+        draw();
+        playTone(this, 660);
+      },
+    });
+  }
+
+  /** 相手選びの画面の「やめる」と音のボタン */
   private addTopButtons(onBack: () => void) {
     addButton(this, 120, 62, 190, 84, onBack);
     addText(this, 120, 62, 'やめる', 36, { fontStyle: 'bold' }).setOrigin(0.5);
@@ -503,9 +555,9 @@ export class ReversiScene extends Phaser.Scene {
     drawSpeaker(icon, isMuted());
   }
 
-  /** 石の下にしく、盤と同じ緑の四角。暗い背景の上でも、黒い石がはっきり見える。 */
+  /** 石や顔の下にしく、盤と同じ緑の四角。白い石もはっきり見える。 */
   private addTile(x: number, y: number, size: number) {
-    return this.add.rectangle(x, y, size, size, BOARD_COLOR).setRounded(20);
+    return this.add.rectangle(x, y, size, size, BOARD_COLOR).setRounded(20).setStrokeStyle(6, WOOD_EDGE);
   }
 
   /** 今の場所を真ん中にして、上下にはずませる。 */
@@ -562,14 +614,14 @@ function drawRatioBar(g: Phaser.GameObjects.Graphics, x: number, y: number, widt
   if (blackWidth > radius && blackRatio < 1) {
     g.fillStyle(STONE_COLORS.black).fillRoundedRect(x, y, blackWidth, height, { tl: radius, bl: radius, tr: 0, br: 0 });
   }
-  g.lineStyle(5, 0xffffff).strokeRoundedRect(x, y, width, height, radius);
+  g.lineStyle(6, WOOD_EDGE).strokeRoundedRect(x, y, width, height, radius);
 }
 
 /** 音のボタンの絵。消しているときは × を付ける。 */
-function drawSpeaker(g: Phaser.GameObjects.Graphics, muted: boolean) {
+function drawSpeaker(g: Phaser.GameObjects.Graphics, muted: boolean, color = 0xffffff) {
   g.clear();
-  g.fillStyle(0xffffff).fillRect(-34, -10, 14, 20).fillTriangle(-30, 0, -6, -24, -6, 24);
-  g.lineStyle(6, 0xffffff);
+  g.fillStyle(color).fillRect(-34, -10, 14, 20).fillTriangle(-30, 0, -6, -24, -6, 24);
+  g.lineStyle(6, color);
   if (muted) {
     g.lineBetween(8, -12, 32, 12).lineBetween(32, -12, 8, 12);
     return;
