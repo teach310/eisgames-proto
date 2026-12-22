@@ -5,8 +5,9 @@
 | ゲーム | 遊び方 |
 | --- | --- |
 | 落ちものキャッチ | 受け皿を左右に動かして星を取る。爆弾に当たるか、星を 3 回落とすと終わり。だんだん速くなる |
+| リバーシ | コンピューターと交代で石を置き、はさんだ石をひっくり返す。最後に多いほうが勝ち。盤は 6x6 で、強さは 3 段階。小さい子ども向けに、置ける場所が光り、文字はひらがなとカタカナだけ |
 
-操作は、指かマウスで左右にドラッグ、またはキーボードの ← → キーです。
+落ちものキャッチは、指かマウスで左右にドラッグするか、キーボードの ← → キーで動かします。リバーシは、光っているマスを押します。
 
 ## 起動方法
 
@@ -26,6 +27,7 @@ npm run dev
 | コマンド | すること |
 | --- | --- |
 | `npm run typecheck` | 型チェック |
+| `npm test` | リバーシのルールと、コンピューターの強さの自動テスト |
 | `npm run build` | 型チェックをして、配布用のファイルを `dist/` に作る |
 | `npm run preview` | `dist/` の中身をブラウザで確認する |
 
@@ -34,12 +36,18 @@ npm run dev
 ## ファイル構成
 
 ```
-index.html              ページ。ゲームを表示する場所だけがある
-src/main.ts             Phaser の起動と設定
-src/games.ts            ゲームの一覧
-src/common.ts           画面の大きさ、文字、ボタンなど、どのゲームからも使うもの
-src/scenes/MenuScene.ts   ゲームを選ぶ画面
-src/scenes/CatchScene.ts  落ちものキャッチ
+index.html                  ページ。ゲームを表示する場所だけがある
+src/main.ts                 Phaser の起動と設定
+src/games.ts                ゲームの一覧
+src/common.ts               画面の大きさ、文字、ボタンなど、どのゲームからも使うもの
+src/sound.ts                短い効果音を作って鳴らす。音を消す設定も持つ
+src/scenes/MenuScene.ts     ゲームを選ぶ画面
+src/scenes/CatchScene.ts    落ちものキャッチ
+src/scenes/ReversiScene.ts  リバーシの画面と、番の進み方
+src/reversi/rules.ts        リバーシのルール（盤の大きさもここ）
+src/reversi/cpu.ts          コンピューターの手の選び方
+src/reversi/characters.ts   石のキャラクターの絵
+src/reversi/*.test.ts       自動テスト
 ```
 
 ## ゲームの足し方

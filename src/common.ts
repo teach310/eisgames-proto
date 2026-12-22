@@ -28,7 +28,7 @@ export function addText(
   });
 }
 
-/** 角の丸いボタンを置く。x と y はボタンの中心。 */
+/** 角の丸いボタンを置く。x と y はボタンの中心。色は、ふだんの色と、押している間の色。 */
 export function addButton(
   scene: Phaser.Scene,
   x: number,
@@ -36,9 +36,9 @@ export function addButton(
   width: number,
   height: number,
   onClick: () => void,
+  normalColor = 0x3558c8,
+  pressedColor = 0x27408f,
 ): Phaser.GameObjects.Rectangle {
-  const normalColor = 0x3558c8;
-  const pressedColor = 0x27408f;
   const button = scene.add
     .rectangle(x, y, width, height, normalColor)
     .setRounded(24)
