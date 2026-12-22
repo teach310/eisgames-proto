@@ -22,6 +22,7 @@ import { type Opponent, OPPONENTS } from '../reversi/opponents';
 import { addOpponentSelect } from '../reversi/opponentSelect';
 import { finishReversiPictures } from '../reversi/prepare';
 import { loadBeaten, recordWin } from '../reversi/progress';
+import { QuitDialogScene } from '../reversi/quitDialog';
 import { showRoomBackground } from '../reversi/roomBackground';
 import {
   countStones,
@@ -118,6 +119,7 @@ export class ReversiScene extends Phaser.Scene {
     // 手のひらが画面に触れていても、別の指で押せるようにする（マウス 1 つと、指 3 本）。
     this.input.addPointer(Math.max(0, 4 - this.input.manager.pointersTotal));
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, showRoomBackground());
+    if (!this.scene.get(QuitDialogScene.KEY)) this.scene.add(QuitDialogScene.KEY, QuitDialogScene);
     this.showOpponentSelect();
   }
 
@@ -145,7 +147,7 @@ export class ReversiScene extends Phaser.Scene {
     this.match = new Match(boardSize.load(), playerStone.load());
     this.isOver = false;
 
-    this.addQuitButton(() => this.showOpponentSelect());
+    this.addQuitButton(() => this.quitMatch());
     this.createTurnPanel();
     this.createScoreBar();
     this.createBoardView();
@@ -163,6 +165,22 @@ export class ReversiScene extends Phaser.Scene {
     this.updateUndoButton();
     if (this.match.player === 'black') this.startPlayerTurn();
     else void this.playCpuTurn(FIRST_THINKING_TIME);
+  }
+
+  /** 対戦をやめて、相手選びに戻る。自分が打ったあとなら、先に確かめる。待つ間は、対戦を丸ごと止める。 */
+  private quitMatch() {
+    if (!this.match.shouldAskBeforeQuit) {
+      this.showOpponentSelect();
+      return;
+    }
+    this.scene.launch(QuitDialogScene.KEY, {
+      onContinue: () => this.scene.resume(),
+      onQuit: () => {
+        this.scene.resume();
+        this.showOpponentSelect();
+      },
+    });
+    this.scene.pause();
   }
 
   private createTurnPanel() {

@@ -66,3 +66,13 @@ test.each([
   while (match.undo());
   expect(match.board).toEqual(firstBoard);
 });
+
+test.each(['black', 'white'] as const)('%s で遊ぶとき、「やめる」で確かめるのは、自分が打ったあとだけ', (player) => {
+  const match = new Match(6, player);
+  if (player === 'white') match.place(findMoves(match.board, 'black')[0], 'black');
+  expect(match.shouldAskBeforeQuit).toBe(false);
+  match.place(findMoves(match.board, player)[0], player);
+  expect(match.shouldAskBeforeQuit).toBe(true);
+  match.undo();
+  expect(match.shouldAskBeforeQuit).toBe(false);
+});

@@ -22,6 +22,11 @@ export class Match {
     return this.history.length > 0;
   }
 
+  /** 「やめる」を押したときに確かめるかどうか。自分がまだ打っていなければ、消えて困る盤はない。 */
+  get shouldAskBeforeQuit() {
+    return this.canUndo;
+  }
+
   place(index: number, stone: Stone) {
     const before = this.board;
     this.board = placeStone(before, index, stone);

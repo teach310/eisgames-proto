@@ -8,6 +8,8 @@ import { type SongName, SONGS } from './songs';
 const VOLUMES: Record<SongName, number> = { menu: 0.1, room: 0.09 };
 /** 控えめに鳴らすときの大きさ（ふだんの何倍か） */
 const SOFT = 0.35;
+/** 確認の画面が出ている間の大きさ（ふだんの何倍か） */
+const DIM = 0.5;
 /** 大きさがなめらかに変わる速さ（秒）。この 5 倍ほどたつと、ほぼ変わり終わる。 */
 const FADE = 0.25;
 /** 曲を先に作っておくときに、続けて使う時間と、空ける時間（ミリ秒） */
@@ -42,6 +44,11 @@ class MusicPlayer {
     }
     this.track.volume = VOLUMES[name] * (isSoft ? SOFT : 1);
     this.fadeTo(this.track, this.track.volume);
+  }
+
+  /** 確認の画面などが出ている間、曲を少し小さくする。 */
+  dim(isDim: boolean) {
+    if (this.track) this.fadeTo(this.track, this.track.volume * (isDim ? DIM : 1));
   }
 
   /** しばらく曲を小さくして、大事な効果音を目立たせる。 */
@@ -150,6 +157,10 @@ export function prepareMusic({ sound }: Phaser.Scene) {
 export function playMusic(scene: Phaser.Scene, name: SongName, isSoft = false) {
   prepareMusic(scene);
   player?.play(name, isSoft);
+}
+
+export function dimMusic(isDim: boolean) {
+  player?.dim(isDim);
 }
 
 export function duckMusic(seconds: number) {

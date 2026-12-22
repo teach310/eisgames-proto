@@ -171,6 +171,12 @@
       .room .left { bottom: 2vmin; left: 4vmin; }
       .room .right { bottom: 2.5vmin; right: 4vmin; }
 
+      /* 「やめる」の確認が出ている間の、ゲームの画面の外側の暗幕。src/reversi/quitDialog.ts が置く */
+      .quit-shade {
+        position: fixed;
+        pointer-events: none;
+      }
+
       /* メニューとリバーシの間で、左右から閉まるふすま。src/reversi/fusuma.ts が動かす */
       .fusuma {
         position: fixed;
