@@ -104,6 +104,7 @@ export class CatchScene extends Phaser.Scene {
 
   /** 星か爆弾を 1 つ落とし、次に落とす予約をする。時間がたつほど速く、間隔は短くなる。 */
   private dropItem() {
+    if (this.isOver) return;
     const speed = Math.min(380 + this.elapsedSeconds * 9, 950);
     const interval = Math.max(950 - this.elapsedSeconds * 11, 400);
     const bombChance = Math.min(0.2 + this.elapsedSeconds * 0.003, 0.4);
@@ -162,7 +163,6 @@ export class CatchScene extends Phaser.Scene {
     if (this.isOver) return;
     this.isOver = true;
     this.physics.pause();
-    this.time.removeAllEvents();
     this.cameras.main.shake(200, 0.01);
 
     const previousBest = loadBestScore();
