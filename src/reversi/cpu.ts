@@ -1,4 +1,4 @@
-import { type Board, findFlips, findMoves, type Stone } from './rules';
+import { type Board, findFlips, findMoves, isCorner, type Stone } from './rules';
 
 // コンピューターの手の選び方。先読みはせず、今の盤だけを見て決める。
 
@@ -6,27 +6,52 @@ export type Level = 'weak' | 'normal' | 'strong';
 
 type Random = () => number;
 
-/** 打つマスを選ぶ。置けるところがあるときに呼ぶ。 */
+/**
+ * いぬの打ち方の割合。smart は、よく考えた手（らいおんと同じ考え方）を打つ割合。
+ * ほかの手番のうち careless の割合は、ひよこのような手で、残りは置けるところから適当に選ぶ。
+ */
+const NORMAL_MIX = { small: { smart: 0.15, careless: 0.8 }, large: { smart: 0.2, careless: 0.9 } };
+/** らいおんが、ひよこのような手を打ってしまう割合。小さい盤は少しの工夫で大差がつくので、多めにする。 */
+const STRONG_CARELESS = { small: 0.6, large: 0.38 };
+/** らいおんが、取れる角を見落とさずに取る割合 */
+const STRONG_TAKES_CORNER = 0.9;
+
+/**
+ * 打つマスを選ぶ。置けるところがあるときに呼ぶ。
+ * いぬとらいおんは、小さい子でも勝てるように、手番ごとに決まった割合で不注意な手を打つ。
+ */
 export function chooseMove(board: Board, stone: Stone, level: Level, random: Random = Math.random): number {
   const moves = findMoves(board, stone);
   if (moves.length === 0) throw new Error('置けるところがありません');
-  const scoreMove = { weak: scoreWeak, normal: scoreNormal, strong: scoreStrong }[level];
+  const size = board.size <= 6 ? 'small' : 'large';
   // 点数が同じときに、いつも同じマスを選ばないよう、少しだけ乱数を足す。
-  const scored = moves.map((move) => ({ move, score: scoreMove(board, move, stone, random) + random() * 0.5 }));
-  return scored.reduce((best, next) => (next.score > best.score ? next : best)).move;
+  const best = (candidates: number[], scoreMove: typeof scoreWeak) =>
+    candidates
+      .map((move) => ({ move, score: scoreMove(board, move, stone) + random() * 0.5 }))
+      .reduce((top, next) => (next.score > top.score ? next : top)).move;
+  const anyOf = (candidates: number[]) => candidates[Math.floor(random() * candidates.length)];
+
+  if (level === 'weak') return best(moves, scoreWeak);
+  if (level === 'normal') {
+    const { smart, careless } = NORMAL_MIX[size];
+    if (random() < smart) return best(moves, scoreStrong);
+    return random() < careless ? best(moves, scoreWeak) : anyOf(moves);
+  }
+  const corners = moves.filter((move) => isCorner(board, move));
+  if (corners.length > 0) {
+    if (random() < STRONG_TAKES_CORNER) return best(corners, scoreStrong);
+    const others = moves.filter((move) => !isCorner(board, move));
+    return anyOf(others.length > 0 ? others : moves);
+  }
+  return best(moves, random() < STRONG_CARELESS[size] ? scoreWeak : scoreStrong);
 }
 
-/** よわい: 取れる枚数が少ない手が好き。角と端を避け、相手が角を取れるようになる手を選びやすい。 */
+/** ひよこの考え方: 取れる枚数が少ない手が好き。角と端を避け、相手が角を取れるようになる手を選びやすい。 */
 function scoreWeak(board: Board, move: number, stone: Stone): number {
   return -findFlips(board, move, stone).length - scorePlace(board, move, stone);
 }
 
-/** ふつう: 気まぐれに打つ。たくさん取れる手と角を、少しだけ選びやすい。 */
-function scoreNormal(board: Board, move: number, stone: Stone, random: Random): number {
-  return findFlips(board, move, stone).length + scorePlace(board, move, stone) * 0.05 + random() * 25;
-}
-
-/** つよい: 角と端を取りにいき、角をゆずる手を避ける。 */
+/** よく考えた手: 角と端を取りにいき、角をゆずる手を避ける。 */
 function scoreStrong(board: Board, move: number, stone: Stone): number {
   return findFlips(board, move, stone).length * 0.5 + scorePlace(board, move, stone);
 }
