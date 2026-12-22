@@ -1,6 +1,12 @@
 import Phaser from 'phaser';
-import { addButton, addText, GAME_HEIGHT, GAME_WIDTH, MENU_KEY } from '../common';
-import { chooseMove, type Level } from '../reversi/cpu';
+import { addButton, addText, GAME_HEIGHT, GAME_WIDTH, MENU_KEY, prefersReducedMotion } from '../common';
+import { showMenuBackground } from '../menuBackground';
+import { addAnimal, addCrown } from '../reversi/animals';
+import { addCornerMark, celebrateCorner, noticeCorner } from '../reversi/cornerEffect';
+import { chooseMove } from '../reversi/cpu';
+import { type Opponent, OPPONENTS } from '../reversi/opponents';
+import { addOpponentSelect } from '../reversi/opponentSelect';
+import { loadBeaten, recordWin } from '../reversi/progress';
 import {
   type Board,
   BOARD_SIZE,
@@ -10,6 +16,7 @@ import {
   findMoves,
   findNextTurn,
   findWinner,
+  isCorner,
   opponentOf,
   placeStone,
   type Stone,
@@ -51,19 +58,13 @@ const FLIP_INTERVAL = 260;
 const THINKING_TIME = 1000;
 const RESTING_TIME = 2200;
 
-const LEVELS: { level: Level; label: string; stars: number; size: number; color: number; pressedColor: number }[] = [
-  { level: 'weak', label: 'よわい', stars: 1, size: 80, color: 0x0f7c8a, pressedColor: 0x0a5964 },
-  { level: 'normal', label: 'ふつう', stars: 2, size: 110, color: 0x3558c8, pressedColor: 0x27408f },
-  { level: 'strong', label: 'つよい', stars: 3, size: 140, color: 0x8a3fb0, pressedColor: 0x652c82 },
-];
-
 type Image = Phaser.GameObjects.Image;
 
 /** リバーシ。遊ぶ人（黒）が先に打ち、コンピューター（白）と石をはさみ合う。 */
 export class ReversiScene extends Phaser.Scene {
   static readonly KEY = 'reversi';
 
-  private level: Level = 'weak';
+  private opponent: Opponent = OPPONENTS[0];
   private board: Board = createBoard();
   /** 遊ぶ人が打つ直前の盤。「もどす」で、うしろから 1 つずつ取り出す。 */
   private history: Board[] = [];
@@ -79,15 +80,19 @@ export class ReversiScene extends Phaser.Scene {
   private openDots: Phaser.GameObjects.Arc[] = [];
   /** 最後に置いた石に付ける、小さな赤い点 */
   private lastMark!: Phaser.GameObjects.Arc;
-  private turnIcons!: Record<Stone, { tile: Phaser.GameObjects.Rectangle; disc: Image }>;
+  private turnIcons!: Record<Stone, { tile: Phaser.GameObjects.Rectangle; face: Image }>;
   private turnText!: Phaser.GameObjects.Text;
   private hintText!: Phaser.GameObjects.Text;
   private scoreBar!: Phaser.GameObjects.Graphics;
   private scoreTexts!: Record<Stone, Phaser.GameObjects.Text>;
   /** 帯のうち、黒の割合（0〜1） */
   private blackRatio = { value: 0.5 };
-  /** 「おやすみ」の知らせに使っているもの */
-  private restingParts: Phaser.GameObjects.GameObject[] = [];
+  /** 角の石に付けた金色の印。マスの番号ごとに持つ。 */
+  private cornerMarks = new Map<number, Phaser.GameObjects.Container>();
+  /** 「おやすみ」の知らせや角の演出など、しばらくすると消えるもの */
+  private temporaryParts: Phaser.GameObjects.GameObject[] = [];
+  /** 相手選びの画面で、後ろを流れる図形を片付ける関数 */
+  private hideBackground: (() => void) | null = null;
   private undoButton!: Phaser.GameObjects.Rectangle;
   private undoLabel!: Phaser.GameObjects.Text;
 
@@ -102,33 +107,20 @@ export class ReversiScene extends Phaser.Scene {
   create() {
     // 手のひらが画面に触れていても、別の指で押せるようにする（マウス 1 つと、指 3 本）。
     this.input.addPointer(Math.max(0, 4 - this.input.manager.pointersTotal));
-    this.showLevelSelect();
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.clearBackground());
+    this.showOpponentSelect();
   }
 
-  // ---- 強さを選ぶ画面 ----
+  // ---- 相手を選ぶ画面 ----
 
-  private showLevelSelect() {
+  private showOpponentSelect() {
     this.clearScreen();
-    addText(this, CENTER_X, 190, 'リバーシ', 84, { fontStyle: 'bold' }).setOrigin(0.5);
-    addText(this, CENTER_X, 300, 'つよさを えらんでね', 44, { color: '#ffe066' }).setOrigin(0.5);
-
-    LEVELS.forEach(({ level, label, stars, size, color, pressedColor }, index) => {
-      const y = 490 + index * 250;
-      const start = () => {
-        this.level = level;
-        playTone(this, 660);
-        this.startMatch();
-      };
-      addButton(this, CENTER_X, y, 620, 220, start, color, pressedColor);
-      this.addTile(170, y, 176);
-      this.bounce(addStone(this, 170, y, 'white', size), index * 150);
-      addText(this, 460, y - 30, label, 68, { fontStyle: 'bold' }).setOrigin(0.5);
-      for (let i = 0; i < 3; i++) {
-        this.add.star(400 + i * 60, y + 55, 5, 11, 24, i < stars ? 0xffd43b : 0x000000, i < stars ? 1 : 0.25);
-      }
-    });
-
+    this.hideBackground = showMenuBackground();
     this.addTopButtons(() => this.scene.start(MENU_KEY));
+    addOpponentSelect(this, loadBeaten(), (opponent) => {
+      this.opponent = opponent;
+      this.startMatch();
+    });
   }
 
   // ---- 対戦の画面 ----
@@ -139,7 +131,7 @@ export class ReversiScene extends Phaser.Scene {
     this.history = [];
     this.isOver = false;
 
-    this.addTopButtons(() => this.showLevelSelect());
+    this.addTopButtons(() => this.showOpponentSelect());
     this.createTurnPanel();
     this.createScoreBar();
     this.createBoardView();
@@ -152,12 +144,14 @@ export class ReversiScene extends Phaser.Scene {
 
   private createTurnPanel() {
     this.turnIcons = {
-      black: { tile: this.addTile(100, TURN_Y, 140), disc: addStone(this, 100, TURN_Y, 'black', 100) },
+      black: { tile: this.addTile(100, TURN_Y, 140), face: addStone(this, 100, TURN_Y, 'black', 100) },
       white: {
         tile: this.addTile(GAME_WIDTH - 100, TURN_Y, 140),
-        disc: addStone(this, GAME_WIDTH - 100, TURN_Y, 'white', 100),
+        face: addAnimal(this, GAME_WIDTH - 100, TURN_Y, this.opponent.animal, 116),
       },
     };
+    // 相手の石が白だと分かるように、顔のわきに小さく添える。
+    addStone(this, GAME_WIDTH - 156, TURN_Y + 52, 'white', 44);
     this.turnText = addText(this, CENTER_X, 188, '', 42, { fontStyle: 'bold' }).setOrigin(0.5);
     this.hintText = addText(this, CENTER_X, 254, 'ひかる ところを おしてね', 28, { color: '#ffe066' }).setOrigin(0.5);
   }
@@ -209,6 +203,11 @@ export class ReversiScene extends Phaser.Scene {
       const { x, y } = cellCenter(index);
       return addStone(this, x, y, cell, STONE_SIZE);
     });
+    this.cornerMarks.forEach((mark) => mark.destroy());
+    this.cornerMarks.clear();
+    this.board.cells.forEach((cell, index) => {
+      if (cell !== null && isCorner(this.board, index)) this.markCorner(index);
+    });
     this.lastMark.setVisible(false);
     this.showScore(countStones(this.board));
   }
@@ -230,15 +229,15 @@ export class ReversiScene extends Phaser.Scene {
     drawRatioBar(this.scoreBar, x, y, width, height, this.blackRatio.value);
   }
 
-  /** 番になったほうを黄色い枠で囲んで石をはずませ、待っているほうを小さくする。 */
+  /** 番になったほうを黄色い枠で囲んではずませ、待っているほうを小さくする。 */
   private showTurn(turn: Stone) {
     for (const stone of ['black', 'white'] as const) {
-      const { tile, disc } = this.turnIcons[stone];
+      const { tile, face } = this.turnIcons[stone];
       const isActive = stone === turn;
-      this.tweens.killTweensOf(disc);
-      disc.setY(TURN_Y).setScale(isActive ? 1 : 0.7);
+      this.tweens.killTweensOf(face);
+      face.setY(TURN_Y).setScale(isActive ? 1 : 0.7);
       tile.setAlpha(isActive ? 1 : 0.6).setStrokeStyle(isActive ? 8 : 0, ACTIVE_COLOR);
-      if (isActive) this.bounce(disc);
+      if (isActive) this.bounce(face);
     }
     this.turnText
       .setText(turn === 'black' ? '◀ きみの ばん' : 'あいての ばん ▶')
@@ -289,7 +288,7 @@ export class ReversiScene extends Phaser.Scene {
     }
     this.showTurn('white');
     await this.wait(THINKING_TIME);
-    void this.playFrom(chooseMove(this.board, 'white', this.level), 'white');
+    void this.playFrom(chooseMove(this.board, 'white', this.opponent.level), 'white');
   }
 
   /** 石を置いて、はさんだ石を 1 つずつひっくり返す。 */
@@ -301,12 +300,16 @@ export class ReversiScene extends Phaser.Scene {
     const { x, y } = cellCenter(index);
     const placed = addStone(this, x, y, stone, STONE_SIZE);
     this.stones[index] = placed;
-    this.tweens.add({ targets: placed, scale: { from: 1.5, to: 1 }, duration: 220, ease: 'Back.Out' });
-    this.children.bringToTop(this.lastMark.setPosition(x, y).setVisible(true));
     count[stone] += 1;
     this.showScore(count);
-    playTone(this, stone === 'black' ? 523 : 392);
-    await this.wait(450);
+    if (isCorner(this.board, index)) {
+      await this.landOnCorner(index, stone, placed);
+    } else {
+      this.tweens.add({ targets: placed, scale: { from: 1.5, to: 1 }, duration: 220, ease: 'Back.Out' });
+      this.showLastMark(index);
+      playTone(this, stone === 'black' ? 523 : 392);
+      await this.wait(450);
+    }
 
     for (const [order, flipped] of flips.entries()) {
       const image = this.stones[flipped];
@@ -324,9 +327,35 @@ export class ReversiScene extends Phaser.Scene {
     await this.wait(350);
   }
 
+  /** 角に置いたとき。遊ぶ人なら石が高いところからどんと着地して、星がはじける。 */
+  private async landOnCorner(index: number, stone: Stone, placed: Image) {
+    const { x, y } = cellCenter(index);
+    const isPlayer = stone === 'black';
+    if (isPlayer && !prefersReducedMotion()) {
+      this.tweens.add({ targets: placed, scale: { from: 2.6, to: 1 }, duration: 240, ease: 'Cubic.In' });
+      await this.wait(240);
+    } else {
+      this.tweens.add({ targets: placed, scale: { from: 1.5, to: 1 }, duration: 220, ease: 'Back.Out' });
+    }
+    this.temporaryParts = isPlayer ? celebrateCorner(this, x, y, index < BOARD_SIZE) : noticeCorner(this, x, y);
+    this.markCorner(index);
+    this.showLastMark(index);
+    await this.wait(isPlayer ? 950 : 700);
+  }
+
+  private markCorner(index: number) {
+    const { x, y } = cellCenter(index);
+    this.cornerMarks.set(index, addCornerMark(this, x, y, CELL_SIZE));
+  }
+
+  private showLastMark(index: number) {
+    const { x, y } = cellCenter(index);
+    this.children.bringToTop(this.lastMark.setPosition(x, y).setVisible(true));
+  }
+
   private async showResting(resting: Stone) {
     const y = BOARD_CENTER_Y;
-    const parts = [
+    this.temporaryParts = [
       this.add.rectangle(CENTER_X, y, 600, 420, 0x16204a, 0.95).setRounded(36).setStrokeStyle(6, 0xffffff),
       this.addTile(CENTER_X, y - 85, 180),
       addStone(this, CENTER_X, y - 85, resting, 130),
@@ -334,16 +363,15 @@ export class ReversiScene extends Phaser.Scene {
       addText(this, CENTER_X, y + 65, `${resting === 'black' ? 'きみ' : 'あいて'}は おやすみ`, 56, { fontStyle: 'bold' }).setOrigin(0.5),
       addText(this, CENTER_X, y + 145, 'おける ところが ないよ', 34, { color: '#dbe3ff' }).setOrigin(0.5),
     ];
-    this.restingParts = parts;
     playTone(this, 440, 0.25);
     playTone(this, 330, 0.35, 0.25);
     await this.wait(RESTING_TIME);
-    this.hideResting();
+    this.removeTemporaryParts();
   }
 
-  private hideResting() {
-    this.restingParts.forEach((part) => part.destroy());
-    this.restingParts = [];
+  private removeTemporaryParts() {
+    this.temporaryParts.forEach((part) => part.destroy());
+    this.temporaryParts = [];
   }
 
   /** 遊ぶ人が最後に打つ前まで戻す。相手が考えている間や、ひっくり返している途中でも戻せる。 */
@@ -352,7 +380,7 @@ export class ReversiScene extends Phaser.Scene {
     const previous = this.history.pop();
     if (!previous) return;
     this.stopFlow();
-    this.hideResting();
+    this.removeTemporaryParts();
     this.hideOpenTiles();
     this.tiles.forEach((tile, index) => tile.setX(cellCenter(index).x));
     this.board = previous;
@@ -381,7 +409,7 @@ export class ReversiScene extends Phaser.Scene {
     const { x } = cellCenter(index);
     const tile = this.tiles[index];
     if (tile.x !== x) return; // もう揺れている
-    const targets = [tile, this.stones[index]].filter((target) => target !== null);
+    const targets = [tile, this.stones[index], this.cornerMarks.get(index)].filter((target) => target != null);
     this.tweens.add({
       targets,
       x: { from: x - 5, to: x + 5 },
@@ -397,22 +425,26 @@ export class ReversiScene extends Phaser.Scene {
 
   private showResult() {
     const winner = findWinner(this.board);
+    const { name, animal, level } = this.opponent;
+    if (winner === 'black') recordWin(level);
     const count = countStones(this.board);
     // 下の盤やボタンを押せないように、全体をおおう。
     this.add.rectangle(CENTER_X, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x16204a).setInteractive();
 
     const [title, message] = {
       black: ['やったね！', 'きみの かち'],
-      white: ['たのしかったね！', 'しろの かち'],
+      white: ['たのしかったね！', `${name}の かち`],
       draw: ['すごい！', 'おなじ かず'],
     }[winner ?? 'draw'];
     addText(this, CENTER_X, 170, title, 80, { fontStyle: 'bold', color: '#ffe066' }).setOrigin(0.5);
     addText(this, CENTER_X, 275, message, 46, { fontStyle: 'bold' }).setOrigin(0.5);
 
-    // 盤と同じ緑の上に、両方の石を並べる。勝ったほうは少し大きくする。
-    this.add.rectangle(CENTER_X, 455, 520, 230, BOARD_COLOR).setRounded(28);
-    this.bounce(addStone(this, 235, 452, 'black', winner === 'white' ? 120 : 170));
-    this.bounce(addStone(this, 485, 452, 'white', winner === 'black' ? 120 : 170), 250);
+    // 盤と同じ緑の上に、自分の石と、相手の顔を並べる。勝ったほうは少し大きくする。
+    this.add.rectangle(CENTER_X, 455, 560, 230, BOARD_COLOR).setRounded(28);
+    this.bounce(addStone(this, 190, 452, 'black', winner === 'white' ? 110 : 150));
+    this.bounce(addAnimal(this, 530, 452, animal, winner === 'black' ? 140 : 190), 250);
+    addStone(this, 456, 524, 'white', 48);
+    if (winner === 'black') this.dropCrown();
 
     drawRatioBar(this.add.graphics(), 60, 610, 600, 76, count.black / (count.black + count.white));
     addText(this, 85, 648, String(count.black), 54, SCORE_STYLES.black).setOrigin(0, 0.5);
@@ -423,12 +455,20 @@ export class ReversiScene extends Phaser.Scene {
       addText(this, CENTER_X, y, label, fontSize, { fontStyle: 'bold' }).setOrigin(0.5);
     };
     addChoice(810, 150, 'もういっかい', 60, () => this.startMatch(), [0xd9480f, 0xa33409]);
-    addChoice(970, 110, 'つよさを かえる', 42, () => this.showLevelSelect());
+    addChoice(970, 110, 'ほかの あいて', 42, () => this.showOpponentSelect());
     addChoice(1110, 110, 'ほかの ゲーム', 42, () => this.scene.start(MENU_KEY));
 
     const melody = winner === 'white' ? [523, 587, 659] : [523, 659, 784, 1047];
     melody.forEach((frequency, i) => playTone(this, frequency, 0.3, i * 0.15));
-    if (winner === 'black') this.dropConfetti();
+    if (winner === 'black' && !prefersReducedMotion()) this.dropConfetti();
+  }
+
+  /** 勝ってもらった王冠が、上から降りてくる。 */
+  private dropCrown() {
+    const crown = addCrown(this, 352, 446, 150);
+    if (prefersReducedMotion()) return;
+    this.tweens.add({ targets: crown, y: { from: 40, to: 446 }, duration: 900, delay: 300, ease: 'Bounce.Out' });
+    crown.setY(-100);
   }
 
   private dropConfetti() {
@@ -478,13 +518,21 @@ export class ReversiScene extends Phaser.Scene {
   private clearScreen() {
     this.stopFlow();
     this.canPlay = false;
-    this.restingParts = [];
+    this.temporaryParts = [];
+    this.cornerMarks.clear();
+    this.clearBackground();
     [...this.children.list].forEach((child) => child.destroy());
+  }
+
+  private clearBackground() {
+    this.hideBackground?.();
+    this.hideBackground = null;
   }
 
   private stopFlow() {
     this.flowId += 1;
     this.tweens.killAll();
+    this.cameras.main.resetFX(); // 盤の揺れを止める
   }
 
   /** 少し待つ。待っている間に stopFlow() が呼ばれたら、続きには進まない。 */

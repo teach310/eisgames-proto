@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { canvasTexture } from '../canvasTexture';
 import type { Stone } from './rules';
 
 // 石の絵。片面が黒、もう片面が白の、厚みのある丸い石を、ほんの少し手前から見た形で描く。
@@ -77,23 +78,10 @@ export function flipStone(scene: Phaser.Scene, image: Phaser.GameObjects.Image, 
 function stoneTexture(scene: Phaser.Scene, size: number, angle: number): string {
   const step = Math.round((angle / 180) * FLIP_STEPS);
   const key = `reversi-stone-${size}-${step}`;
-  if (!scene.textures.exists(key)) {
-    // 影がはみ出す分、石より大きくする。
-    const side = Math.ceil(size * 1.5);
-    const texture = scene.textures.createCanvas(key, side, side);
-    // 重ねて描いたふちがぎざぎざしないように、2 倍の大きさで描いて縮める。
-    const large = document.createElement('canvas');
-    large.width = large.height = side * 2;
-    const ctx = large.getContext('2d');
-    if (texture && ctx) {
-      ctx.translate(side, side);
-      paintStone(ctx, size, (step / FLIP_STEPS) * Math.PI);
-      texture.context.imageSmoothingQuality = 'high';
-      texture.context.drawImage(large, 0, 0, side, side);
-      texture.refresh();
-    }
-  }
-  return key;
+  // 影がはみ出す分、石より大きくする。
+  return canvasTexture(scene, key, Math.ceil(size * 1.5), (ctx) => {
+    paintStone(ctx, size / 2, (step / FLIP_STEPS) * Math.PI);
+  });
 }
 
 /** 石を 1 つ描く。平らに置いたときの、上の面の中心が (0, 0)。 */

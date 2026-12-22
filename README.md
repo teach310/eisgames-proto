@@ -4,9 +4,9 @@
 
 | ゲーム | 遊び方 |
 | --- | --- |
-| リバーシ | コンピューターと交代で石を置き、はさんだ石をひっくり返す。最後に多いほうが勝ち。遊ぶ人が黒で先手。盤は 8x8 で、強さは 3 段階。小さい子ども向けに、置ける場所が光り、文字はひらがなとカタカナだけ |
+| リバーシ | コンピューターと交代で石を置き、はさんだ石をひっくり返す。最後に多いほうが勝ち。遊ぶ人が黒で先手。盤は 8x8 で、相手はひよこ・いぬ・らいおんの順に強くなる。勝つと王冠がもらえる。小さい子ども向けに、置ける場所が光り、文字はひらがなとカタカナだけ |
 
-操作は、指かマウスで押すだけです。
+操作は、指かマウスで押すだけです。どの相手に勝ったかの記録は、遊んでいる端末の中（ブラウザの localStorage）だけに残ります。
 
 ## 起動方法
 
@@ -26,7 +26,7 @@ npm run dev
 | コマンド | すること |
 | --- | --- |
 | `npm run typecheck` | 型チェック |
-| `npm test` | リバーシのルールと、コンピューターの強さの自動テスト |
+| `npm test` | リバーシのルール、コンピューターの強さ、相手のおすすめ、勝った記録の自動テスト |
 | `npm run build` | 型チェックをして、配布用のファイルを `dist/` に作る |
 | `npm run preview` | `dist/` の中身をブラウザで確認する |
 
@@ -35,19 +35,26 @@ npm run dev
 ## ファイル構成
 
 ```
-index.html                  ページ。ゲームを表示する場所と、選ぶ画面の背景の CSS がある
-src/main.ts                 Phaser の起動と設定
-src/games.ts                ゲームの一覧（名前、ボタンの絵、シーン）
-src/common.ts               画面の大きさ、文字、ボタンなど、どのゲームからも使うもの
-src/sound.ts                短い効果音を作って鳴らす。音を消す設定も持つ
-src/scenes/MenuScene.ts     ゲームを選ぶ画面
-src/menuBackground.ts       選ぶ画面の後ろを流れる図形
-src/scenes/ReversiScene.ts  リバーシの画面と、番の進み方
-src/reversi/rules.ts        リバーシのルール（盤の大きさもここ）
-src/reversi/cpu.ts          コンピューターの手の選び方
-src/reversi/stone.ts        石の絵と、ひっくり返る動き
-src/reversi/picture.ts      選ぶ画面のボタンに出す絵
-src/reversi/*.test.ts       自動テスト
+index.html                      ページ。ゲームを表示する場所と、選ぶ画面の背景の CSS がある
+src/main.ts                     Phaser の起動と設定
+src/games.ts                    ゲームの一覧（名前、ボタンの絵、シーン）
+src/common.ts                   画面の大きさ、文字、ボタンなど、どのゲームからも使うもの
+src/cardButton.ts               縁と厚みのある、カードの形のボタン
+src/canvasTexture.ts            コードで描いた絵を取っておいて使い回す
+src/sound.ts                    短い効果音を作って鳴らす。音を消す設定も持つ
+src/scenes/MenuScene.ts         ゲームを選ぶ画面
+src/menuBackground.ts           ゲームや相手を選ぶ画面の後ろを流れる図形
+src/scenes/ReversiScene.ts      リバーシの画面と、番の進み方
+src/reversi/rules.ts            リバーシのルール（盤の大きさもここ）
+src/reversi/cpu.ts              コンピューターの手の選び方
+src/reversi/opponents.ts        対戦相手の一覧と、おすすめの決め方
+src/reversi/opponentSelect.ts   相手を選ぶ画面
+src/reversi/animals.ts          どうぶつの顔、王冠、指さしの手の絵
+src/reversi/progress.ts         勝った相手の記録
+src/reversi/cornerEffect.ts     角を取ったときの演出と印
+src/reversi/stone.ts            石の絵と、ひっくり返る動き
+src/reversi/picture.ts          選ぶ画面のボタンに出す絵
+src/reversi/*.test.ts           自動テスト
 ```
 
 ## ゲームの足し方

@@ -1,8 +1,8 @@
 import Phaser from 'phaser';
-import { addText, GAME_WIDTH, MENU_KEY, PICTURE_HEIGHT, PICTURE_WIDTH } from '../common';
+import { addCardButton, CARD_DEPTH, CARD_EDGE, type CardColors } from '../cardButton';
+import { addText, GAME_WIDTH, MENU_KEY, PICTURE_HEIGHT, PICTURE_WIDTH, prefersReducedMotion } from '../common';
 import { type GameEntry, games } from '../games';
 import { showMenuBackground } from '../menuBackground';
-import { playTone } from '../sound';
 
 const CENTER_X = GAME_WIDTH / 2;
 
@@ -10,17 +10,14 @@ const TITLE = 'ミニゲーム';
 const TITLE_COLORS = ['#f03e3e', '#f76707', '#2b8a3e', '#1c6fd6', '#9c36b5'];
 
 /** ボタンの縁の色と、下に見える厚みの色。ゲームの順に使い、足りなくなったら最初に戻る。 */
-const CARD_COLORS = [
+const CARD_COLORS: CardColors[] = [
   { edge: 0xff922b, side: 0xc2570a },
   { edge: 0xf06595, side: 0xa61e4d },
   { edge: 0x845ef7, side: 0x5030b0 },
   { edge: 0x20a090, side: 0x0b655a },
 ];
-const CARD_EDGE = 22;
 const CARD_WIDTH = PICTURE_WIDTH + CARD_EDGE * 2;
 const CARD_HEIGHT = PICTURE_HEIGHT + 130 + CARD_EDGE * 2;
-/** ボタンの厚み。押すと、この分だけ沈む。 */
-const CARD_DEPTH = 24;
 
 /** ボタンを並べる範囲 */
 const CARD_AREA = { x: 40, y: 400, width: GAME_WIDTH - 80, height: 820 };
@@ -28,25 +25,20 @@ const CARD_GAP = 36;
 
 /** ゲームを選ぶ画面。games.ts の一覧を、絵のボタンにして並べる。 */
 export class MenuScene extends Phaser.Scene {
-  private isStarting = false;
-  /** OS の「視差効果を減らす」が有効かどうか */
-  private reducesMotion = false;
-
   constructor() {
     super(MENU_KEY);
   }
 
   create() {
-    this.isStarting = false;
-    this.reducesMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, showMenuBackground());
 
     this.addTitle();
     addText(this, CENTER_X, 330, 'おして あそぼう！', 44, { fontStyle: 'bold', color: '#17405e' }).setOrigin(0.5);
 
     const { positions, scale } = layOutCards(games.length);
+    const lock = { isPressed: false };
     games.forEach((game, index) => {
-      const card = this.addCard(game, index).setPosition(positions[index].x, positions[index].y);
+      const card = this.addCard(game, index, lock).setPosition(positions[index].x, positions[index].y);
       this.popIn(card, scale, 350 + index * 100);
     });
   }
@@ -64,7 +56,7 @@ export class MenuScene extends Phaser.Scene {
       });
       letter.setOrigin(0.5).setAngle(i % 2 === 0 ? -6 : 6);
       this.popIn(letter, 1, i * 80);
-      if (this.reducesMotion) return;
+      if (prefersReducedMotion()) return;
       this.tweens.add({
         targets: letter,
         y: 164,
@@ -79,62 +71,35 @@ export class MenuScene extends Phaser.Scene {
   }
 
   /** 絵と名前の入ったボタンを作る。中心が (0, 0) で、大きさは CARD_WIDTH x CARD_HEIGHT。 */
-  private addCard(game: GameEntry, index: number): Phaser.GameObjects.Container {
-    const { edge, side } = CARD_COLORS[index % CARD_COLORS.length];
-    const left = -CARD_WIDTH / 2;
-    const top = -CARD_HEIGHT / 2;
-
-    // 動かない厚みの上に、押すと沈む面を重ねる。
-    const base = this.add.graphics();
-    base.fillStyle(0x17405e, 0.22).fillRoundedRect(left - 6, top + CARD_DEPTH + 14, CARD_WIDTH + 12, CARD_HEIGHT, 56);
-    base.fillStyle(side).fillRoundedRect(left, top + CARD_DEPTH, CARD_WIDTH, CARD_HEIGHT, 52);
-
-    const frame = this.add.graphics();
-    frame.fillStyle(edge).fillRoundedRect(left, top, CARD_WIDTH, CARD_HEIGHT, 52);
-    frame
-      .fillStyle(0xfffaf0)
-      .fillRoundedRect(left + CARD_EDGE, top + CARD_EDGE, PICTURE_WIDTH, CARD_HEIGHT - CARD_EDGE * 2, 32);
-    const picture = this.add.container(left + CARD_EDGE, top + CARD_EDGE, game.createPicture(this));
+  private addCard(game: GameEntry, index: number, lock: { isPressed: boolean }) {
+    const colors = CARD_COLORS[index % CARD_COLORS.length];
+    const left = -PICTURE_WIDTH / 2;
+    const top = -CARD_HEIGHT / 2 + CARD_EDGE;
+    const picture = this.add.container(left, top, game.createPicture(this));
     // 絵の上の角を、縁の色で丸く隠す。
     const corners = this.add.graphics();
-    corners.fillStyle(edge);
-    fillCorner(corners, left + CARD_EDGE, top + CARD_EDGE, 1, 32);
-    fillCorner(corners, left + CARD_EDGE + PICTURE_WIDTH, top + CARD_EDGE, -1, 32);
-    const name = addText(this, 0, top + CARD_EDGE + PICTURE_HEIGHT + 65, game.title, 84, {
+    corners.fillStyle(colors.edge);
+    fillCorner(corners, left, top, 1, 32);
+    fillCorner(corners, left + PICTURE_WIDTH, top, -1, 32);
+    const name = addText(this, 0, top + PICTURE_HEIGHT + 65, game.title, 84, {
       fontStyle: 'bold',
       color: '#3b2a1a',
     }).setOrigin(0.5);
-    const face = this.add.container(0, 0, [frame, picture, corners, name]);
 
-    const hitArea = this.add
-      .zone(0, CARD_DEPTH / 2, CARD_WIDTH, CARD_HEIGHT + CARD_DEPTH)
-      .setInteractive({ useHandCursor: true });
-    let pressed = false;
-    hitArea.on(Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN, () => {
-      pressed = true;
-      face.y = CARD_DEPTH - 4;
+    return addCardButton(this, {
+      width: CARD_WIDTH,
+      height: CARD_HEIGHT,
+      colors,
+      content: [picture, corners, name],
+      lock,
+      onPress: () => this.scene.start(game.key),
     });
-    hitArea.on(Phaser.Input.Events.GAMEOBJECT_POINTER_OUT, () => {
-      if (this.isStarting) return;
-      pressed = false;
-      face.y = 0;
-    });
-    hitArea.on(Phaser.Input.Events.GAMEOBJECT_POINTER_UP, () => {
-      if (!pressed || this.isStarting) return;
-      this.isStarting = true;
-      playTone(this, 660);
-      playTone(this, 880, 0.2, 0.09);
-      // すばやく押しても沈んだのが見えるように、少し待ってから浮かせて始める。
-      this.tweens.add({ targets: face, y: 0, delay: 90, duration: 110, onComplete: () => this.scene.start(game.key) });
-    });
-
-    return this.add.container(0, 0, [base, face, hitArea]);
   }
 
   /** ぽんと飛び出すように出す。 */
   private popIn(target: Phaser.GameObjects.Text | Phaser.GameObjects.Container, scale: number, delay: number) {
     target.setScale(scale);
-    if (this.reducesMotion) return;
+    if (prefersReducedMotion()) return;
     target.setScale(0);
     this.tweens.add({ targets: target, scale, delay, duration: 420, ease: 'Back.Out' });
   }

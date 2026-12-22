@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { type Board, countStones, createBoard, findFlips, findMoves, findNextTurn, findWinner, placeStone } from './rules';
+import { type Board, countStones, createBoard, findFlips, findMoves, findNextTurn, findWinner, isCorner, placeStone } from './rules';
 
 /** 絵から盤を作る。b = 黒、w = 白、. = 空き */
 function parse(...rows: string[]): Board {
@@ -112,4 +112,13 @@ test('多いほうが勝ちで、同じ数なら引き分け', () => {
   expect(findWinner(parse('bb', 'bw'))).toBe('black');
   expect(findWinner(parse('ww', 'bw'))).toBe('white');
   expect(findWinner(parse('bw', 'wb'))).toBeNull();
+});
+
+test('角は四隅の 4 か所だけ', () => {
+  const corners = (size: number) => {
+    const board = createBoard(size);
+    return board.cells.map((_, index) => index).filter((index) => isCorner(board, index));
+  };
+  expect(corners(8)).toEqual([0, 7, 56, 63]);
+  expect(corners(6)).toEqual([0, 5, 30, 35]);
 });

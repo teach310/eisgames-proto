@@ -68,6 +68,12 @@ export function placeStone(board: Board, index: number, stone: Stone): Board {
   return { size: board.size, cells };
 }
 
+/** 盤の四隅かどうか。角の石は、はさまれないので二度とひっくり返らない。 */
+export function isCorner(board: Board, index: number): boolean {
+  const { size } = board;
+  return [0, size - 1, size * (size - 1), size * size - 1].includes(index);
+}
+
 export interface NextTurn {
   /** 次に打つ石。どちらも置けず、終わりなら null */
   turn: Stone | null;

@@ -12,6 +12,11 @@ export const MENU_KEY = 'menu';
 export const PICTURE_WIDTH = 500;
 export const PICTURE_HEIGHT = 400;
 
+/** OS の「視差効果を減らす」が有効かどうか。有効なら、揺れや飛び散りを控える。 */
+export function prefersReducedMotion(): boolean {
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
 type TextStyle = Phaser.Types.GameObjects.Text.TextStyle;
 
 /** 文字を置く。日本語の上端が欠けないように、少し余白を付ける。 */
