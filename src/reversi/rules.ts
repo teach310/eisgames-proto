@@ -1,10 +1,10 @@
 // リバーシのルール。画面のことは何も知らない、計算だけの関数を置く。
 
 /** 盤の 1 辺のマスの数。4 以上の偶数にする。変えると、マスの大きさも自動で変わる。 */
-export const BOARD_SIZE = 6;
+export const BOARD_SIZE = 8;
 
-/** 石の種類。おひさま（sun）が遊ぶ人、しずく（drop）がコンピューター。 */
-export type Stone = 'sun' | 'drop';
+/** 石の種類。黒が遊ぶ人で先手、白がコンピューター。 */
+export type Stone = 'black' | 'white';
 
 export interface Board {
   readonly size: number;
@@ -17,17 +17,17 @@ const DIRECTIONS = [
 ] as const;
 
 export function opponentOf(stone: Stone): Stone {
-  return stone === 'sun' ? 'drop' : 'sun';
+  return stone === 'black' ? 'white' : 'black';
 }
 
 /** 真ん中に 4 つ置いた、はじめの盤を作る。 */
 export function createBoard(size = BOARD_SIZE): Board {
   const cells = new Array<Stone | null>(size * size).fill(null);
   const middle = size / 2;
-  cells[(middle - 1) * size + middle - 1] = 'drop';
-  cells[(middle - 1) * size + middle] = 'sun';
-  cells[middle * size + middle - 1] = 'sun';
-  cells[middle * size + middle] = 'drop';
+  cells[(middle - 1) * size + middle - 1] = 'white';
+  cells[(middle - 1) * size + middle] = 'black';
+  cells[middle * size + middle - 1] = 'black';
+  cells[middle * size + middle] = 'white';
   return { size, cells };
 }
 
@@ -85,14 +85,14 @@ export function findNextTurn(board: Board, lastPlayed: Stone): NextTurn {
 
 export function countStones(board: Board): Record<Stone, number> {
   return {
-    sun: board.cells.filter((cell) => cell === 'sun').length,
-    drop: board.cells.filter((cell) => cell === 'drop').length,
+    black: board.cells.filter((cell) => cell === 'black').length,
+    white: board.cells.filter((cell) => cell === 'white').length,
   };
 }
 
 /** 多いほうの石を返す。同じ数なら null */
 export function findWinner(board: Board): Stone | null {
-  const { sun, drop } = countStones(board);
-  if (sun === drop) return null;
-  return sun > drop ? 'sun' : 'drop';
+  const { black, white } = countStones(board);
+  if (black === white) return null;
+  return black > white ? 'black' : 'white';
 }

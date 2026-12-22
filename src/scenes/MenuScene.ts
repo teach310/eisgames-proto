@@ -10,8 +10,8 @@ export class MenuScene extends Phaser.Scene {
 
   create() {
     const centerX = GAME_WIDTH / 2;
-    addText(this, centerX, 180, 'ミニゲーム集', 72, { fontStyle: 'bold' }).setOrigin(0.5);
-    addText(this, centerX, 280, 'あそぶゲームを選んでください', 32, { color: '#b8c4f0' }).setOrigin(0.5);
+    addText(this, centerX, 180, 'ミニゲーム', 72, { fontStyle: 'bold' }).setOrigin(0.5);
+    addText(this, centerX, 280, 'あそぶ ゲームを えらんでね', 32, { color: '#b8c4f0' }).setOrigin(0.5);
 
     games.forEach((game, index) => {
       const y = 430 + index * 180;

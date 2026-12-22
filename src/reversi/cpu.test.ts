@@ -29,18 +29,18 @@ function createRandom(seed: number) {
   };
 }
 
-/** 先手（おひさま）が勝った割合。引き分けは勝ちに入れない。 */
-function measureWinRate(sun: Player, drop: Player, games = 1000): number {
+/** 先手（黒）が勝った割合。引き分けは勝ちに入れない。 */
+function measureWinRate(black: Player, white: Player, games = 1000): number {
   const random = createRandom(1);
   let wins = 0;
   for (let i = 0; i < games; i++) {
     let board = createBoard();
-    let turn: Stone | null = 'sun';
+    let turn: Stone | null = 'black';
     while (turn) {
-      board = placeStone(board, (turn === 'sun' ? sun : drop)(board, turn, random), turn);
+      board = placeStone(board, (turn === 'black' ? black : white)(board, turn, random), turn);
       turn = findNextTurn(board, turn).turn;
     }
-    if (findWinner(board) === 'sun') wins += 1;
+    if (findWinner(board) === 'black') wins += 1;
   }
   return wins / games;
 }
@@ -71,8 +71,9 @@ describe('強さ（先手が遊ぶ人、後手がコンピューター）', () =
 });
 
 test('「つよい」は、取れる角があれば取る', () => {
-  const cells = createBoard().cells.slice();
-  cells[1] = 'sun';
-  cells[2] = 'drop';
-  expect(chooseMove({ size: 6, cells }, 'drop', 'strong')).toBe(0);
+  const { size, cells: start } = createBoard();
+  const cells = [...start];
+  cells[1] = 'black';
+  cells[2] = 'white';
+  expect(chooseMove({ size, cells }, 'white', 'strong')).toBe(0);
 });
