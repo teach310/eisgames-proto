@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { addCardButton, CARD_DEPTH, CARD_EDGE, type CardColors } from '../cardButton';
-import { addText, GAME_WIDTH, MENU_KEY, PICTURE_HEIGHT, PICTURE_WIDTH, prefersReducedMotion } from '../common';
+import { addText, GAME_HEIGHT, GAME_WIDTH, MENU_KEY, PICTURE_HEIGHT, PICTURE_WIDTH, prefersReducedMotion } from '../common';
 import { type GameEntry, games } from '../games';
 import { showMenuBackground } from '../menuBackground';
 import { playMusic, prepareMusic } from '../music/music';
@@ -12,14 +12,16 @@ const CENTER_X = GAME_WIDTH / 2;
 const TITLE = 'ミニゲーム';
 /** タイトル画面での、題名の文字の場所と傾き。2 段に分けて、メニューの題名より大きく見せる。 */
 const BIG_LETTERS = [
-  { x: 252, y: 300, angle: -9 },
-  { x: 468, y: 286, angle: 8 },
-  { x: 146, y: 520, angle: -7 },
-  { x: 360, y: 536, angle: 5 },
-  { x: 574, y: 516, angle: 10 },
+  { x: 282, y: 390, angle: -9 },
+  { x: 438, y: 380, angle: 8 },
+  { x: 206, y: 548, angle: -7 },
+  { x: 360, y: 560, angle: 5 },
+  { x: 514, y: 545, angle: 10 },
 ];
-const BIG_SCALE = 1.62;
-const START_BUTTON_Y = 910;
+const BIG_SCALE = 1.17;
+const START_BUTTON_Y = 840;
+/** 「はじめる」のボタンの大きさ。640x280 で作ったものを、縁や文字ごと縮める。 */
+const START_BUTTON_SCALE = 0.62;
 const TITLE_COLORS = ['#f03e3e', '#f76707', '#2b8a3e', '#1c6fd6', '#9c36b5'];
 
 /** ボタンの縁の色と、下に見える厚みの色。ゲームの順に使い、足りなくなったら最初に戻る。 */
@@ -69,15 +71,15 @@ export class MenuScene extends Phaser.Scene {
     this.showTitleScreen(letters);
   }
 
-  /** タイトル画面。題名を大きく出し、色とりどりの図形で囲む。ボタンの外や、ゲームの画面の外側を押しても始まる。 */
+  /** タイトル画面。題名をメニューより大きく出し、色とりどりの図形で囲む。ボタンの外や、ゲームの画面の外側を押しても始まる。 */
   private showTitleScreen(letters: Phaser.GameObjects.Text[]) {
     const isReduced = prefersReducedMotion();
-    const shapes = showTitleShapes();
+    const shapes = showTitleShapes(START_BUTTON_Y - GAME_HEIGHT / 2);
     letters.forEach((letter, i) => {
       const { x, y, angle } = BIG_LETTERS[i];
       letter.setPosition(x, y).setAngle(angle).setScale(BIG_SCALE);
       if (isReduced) return;
-      this.tweens.add({ targets: letter, y: y - 26, duration: 300, delay: 300 + i * 130, ease: 'Sine.Out', yoyo: true, repeat: -1, repeatDelay: 1100 });
+      this.tweens.add({ targets: letter, y: y - 19, duration: 300, delay: 300 + i * 130, ease: 'Sine.Out', yoyo: true, repeat: -1, repeatDelay: 1100 });
     });
     // 押したあとの動きが引っかからないように、ゲームのボタンも先に作って隠しておく。
     const lock = { isPressed: true };
@@ -86,7 +88,7 @@ export class MenuScene extends Phaser.Scene {
 
     const press = () => {
       this.tweens.killTweensOf(button);
-      button.setScale(0.92);
+      button.setScale(START_BUTTON_SCALE * 0.92);
     };
     const begin = () => {
       for (const [type, listener] of listeners) document.removeEventListener(type, listener);
@@ -95,7 +97,7 @@ export class MenuScene extends Phaser.Scene {
       shapes.burst(isReduced);
       this.tweens.killTweensOf([button, ...letters]);
       // ボタンは、ふくらんではじける。
-      this.tweens.add({ targets: button, scale: isReduced ? 1 : 1.25, alpha: 0, duration: 170, ease: 'Quad.Out', onComplete: () => button.destroy() });
+      this.tweens.add({ targets: button, scale: START_BUTTON_SCALE * (isReduced ? 1 : 1.25), alpha: 0, duration: 170, ease: 'Quad.Out', onComplete: () => button.destroy() });
       letters.forEach((letter, i) => this.sendToMenu(letter, i, isReduced));
       menuParts.show(isReduced ? 0 : 620);
       this.unlockLater(lock);
@@ -104,7 +106,7 @@ export class MenuScene extends Phaser.Scene {
     for (const [type, listener] of listeners) document.addEventListener(type, listener);
   }
 
-  /** 大きな「はじめる」のボタン。押したことはページ全体で受け取るので、ここでは受け取らない。 */
+  /** 「はじめる」のボタン。押したことはページ全体で受け取るので、ここでは受け取らない。 */
   private addStartButton() {
     const triangle = this.add.graphics();
     triangle.fillStyle(0xf76707).lineStyle(16, 0xf76707);
@@ -118,9 +120,9 @@ export class MenuScene extends Phaser.Scene {
       content: [triangle, label],
       lock: { isPressed: true },
       onPress: () => {},
-    }).setPosition(CENTER_X, START_BUTTON_Y);
+    }).setPosition(CENTER_X, START_BUTTON_Y).setScale(START_BUTTON_SCALE);
     if (!prefersReducedMotion()) {
-      this.tweens.add({ targets: button, scale: 1.05, duration: 600, ease: 'Sine.InOut', yoyo: true, repeat: -1 });
+      this.tweens.add({ targets: button, scale: START_BUTTON_SCALE * 1.05, duration: 600, ease: 'Sine.InOut', yoyo: true, repeat: -1 });
     }
     return button;
   }

@@ -9,20 +9,20 @@ type Kind = 'circle' | 'triangle' | 'square' | 'ring';
  * 種類の順番は、入れ替わる先の menuBackground.ts の図形とそろえる。
  */
 const SHAPES: [kind: Kind, x: number, y: number, size: number, color: string, angle: number][] = [
-  ['circle', -262, -470, 130, '#ffd43b', 0],
-  ['triangle', -60, -520, 150, '#ff6b6b', -14],
-  ['square', 190, -500, 116, '#51cf66', 16],
-  ['ring', 312, -360, 130, '#ffffff', 0],
-  ['circle', -330, -260, 96, '#ff8787', 0],
-  ['triangle', 326, -160, 120, '#ffe066', 20],
-  ['square', -312, -60, 118, '#845ef7', -18],
-  ['ring', 40, 60, 112, '#ff922b', 0],
-  ['circle', 292, 40, 108, '#4c6ef5', 0],
-  ['triangle', -190, 70, 116, '#20c997', 24],
-  ['square', 286, 440, 120, '#ff922b', -12],
-  ['ring', -290, 430, 128, '#f783ac', 0],
-  ['circle', -60, 520, 104, '#51cf66', 0],
-  ['triangle', 130, 540, 122, '#4c6ef5', -20],
+  ['circle', -232, -430, 130, '#ffd43b', 0],
+  ['triangle', -40, -460, 150, '#ff6b6b', -14],
+  ['square', 188, -440, 116, '#51cf66', 16],
+  ['ring', 284, -290, 130, '#ffffff', 0],
+  ['circle', -300, -270, 96, '#ff8787', 0],
+  ['triangle', 302, -90, 120, '#ffe066', 20],
+  ['square', -294, -60, 118, '#845ef7', -18],
+  ['ring', -52, 40, 112, '#ff922b', 0],
+  ['circle', 262, 78, 108, '#4c6ef5', 0],
+  ['triangle', -270, 140, 116, '#20c997', 24],
+  ['square', 252, 320, 120, '#ff922b', -12],
+  ['ring', -230, 350, 128, '#f783ac', 0],
+  ['circle', -30, 420, 104, '#51cf66', 0],
+  ['triangle', 140, 480, 122, '#4c6ef5', -20],
   // ここから下は、横に広い画面でだけ見える。入れ替わる先はなく、外へ飛んでいく。
   ['square', -560, -300, 150, '#ff922b', 14],
   ['circle', 560, -330, 160, '#ff6b6b', 0],
@@ -39,7 +39,8 @@ export interface TitleShapes {
   burst: (isReduced: boolean) => void;
 }
 
-export function showTitleShapes(): TitleShapes {
+/** buttonY は、「はじめる」のボタンの位置（画面の真ん中から下への長さ） */
+export function showTitleShapes(buttonY: number): TitleShapes {
   const flowing = document.querySelector<HTMLElement>('.menu-shapes');
   // 流れる図形は、飛んできた図形と入れ替わるまで隠しておく。
   flowing?.classList.add('waiting');
@@ -63,7 +64,7 @@ export function showTitleShapes(): TitleShapes {
       } else {
         const targets = [...(flowing?.children ?? [])];
         shapes.forEach((shape, i) => flyAway(shape, targets[i]));
-        for (let i = 0; i < BURST_COUNT; i++) throwPaper(layer, i);
+        for (let i = 0; i < BURST_COUNT; i++) throwPaper(layer, i, buttonY);
       }
       window.setTimeout(() => layer.remove(), FLY_TIME + 100);
     },
@@ -97,10 +98,10 @@ function flyAway(shape: HTMLElement, target: Element | undefined) {
 }
 
 /** ボタンのところから、小さな紙を 1 枚飛ばす。 */
-function throwPaper(layer: HTMLElement, i: number) {
+function throwPaper(layer: HTMLElement, i: number, buttonY: number) {
   const angle = (i / BURST_COUNT) * Math.PI * 2;
   const kind = (['circle', 'triangle', 'square'] as const)[i % 3];
-  const paper = addShape(layer, kind, Math.cos(angle) * 190, 270 + Math.sin(angle) * 80, 40, BURST_COLORS[i % BURST_COLORS.length]);
+  const paper = addShape(layer, kind, Math.cos(angle) * 120, buttonY + Math.sin(angle) * 50, 40, BURST_COLORS[i % BURST_COLORS.length]);
   const unit = paper.offsetWidth / 40;
   const reach = (i % 2 === 0 ? 330 : 230) * unit;
   paper.animate(
