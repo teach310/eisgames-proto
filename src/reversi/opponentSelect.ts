@@ -1,31 +1,25 @@
 import type Phaser from 'phaser';
-import { addCardButton, CARD_DEPTH, CARD_EDGE } from '../cardButton';
 import { addText, GAME_WIDTH, prefersReducedMotion } from '../common';
+import { playTone } from '../sound';
 import { addAnimal, addCrown, addPointingHand } from './animals';
-import { addBoardSizeSelect } from './boardSizeSelect';
 import type { Level } from './cpu';
+import { addOutlinedText, addPlateButton, INK, PLATE_DEPTH, platePoints, PLATES, VERMILION } from './japaneseStyle';
 import { type Opponent, OPPONENTS, recommendOpponent } from './opponents';
+import { addSettingSelects } from './settingSelect';
 
 const CENTER_X = GAME_WIDTH / 2;
 const CARD_WIDTH = 640;
 const CARD_HEIGHT = 240;
-const FIRST_CARD_Y = 526;
-const CARD_STEP = 282;
+const FIRST_CARD_Y = 540;
+const CARD_STEP = 279;
 
 /** 相手を選ぶ画面を並べる。押された相手を onChoose に渡す。 */
 export function addOpponentSelect(scene: Phaser.Scene, beaten: ReadonlySet<Level>, onChoose: (opponent: Opponent) => void) {
-  addText(scene, CENTER_X, 164, 'だれと あそぶ？', 76, {
-    fontStyle: 'bold',
-    color: '#1c5fa8',
-    stroke: '#ffffff',
-    strokeThickness: 18,
-    padding: { x: 10, y: 14 },
-  }).setOrigin(0.5);
+  addOutlinedText(scene, CENTER_X, 160, 'だれと あそぶ？', 74, VERMILION);
   addCrownRow(scene, beaten);
-  addBoardSizeSelect(scene, 302);
+  addSettingSelects(scene, 300);
 
   const recommended = recommendOpponent(beaten);
-  const lock = { isPressed: false };
   OPPONENTS.forEach((opponent, index) => {
     const y = FIRST_CARD_Y + index * CARD_STEP;
     const isRecommended = opponent === recommended;
@@ -33,7 +27,7 @@ export function addOpponentSelect(scene: Phaser.Scene, beaten: ReadonlySet<Level
 
     const content: Phaser.GameObjects.GameObject[] = [
       addAnimal(scene, -190, 0, opponent.animal, opponent.size),
-      addText(scene, 44, 0, opponent.name, 57, { fontStyle: 'bold', color: '#3b2a1a' }).setOrigin(0.5),
+      addText(scene, 44, 0, opponent.name, 57, { fontStyle: 'bold', color: INK }).setOrigin(0.5),
     ];
     // 勝った相手には、左上に王冠の印を付ける。
     if (beaten.has(opponent.level)) {
@@ -46,14 +40,19 @@ export function addOpponentSelect(scene: Phaser.Scene, beaten: ReadonlySet<Level
         scene.tweens.add({ targets: hand, x: 229, duration: 550, ease: 'Sine.InOut', yoyo: true, repeat: -1 });
       }
     }
-    const card = addCardButton(scene, {
+    const card = addPlateButton(scene, {
+      x: CENTER_X,
+      y,
       width: CARD_WIDTH,
       height: CARD_HEIGHT,
-      colors: opponent.colors,
+      colors: PLATES[opponent.plate],
       content,
-      lock,
-      onPress: () => onChoose(opponent),
-    }).setPosition(CENTER_X, y);
+      onClick: () => {
+        playTone(scene, 660);
+        playTone(scene, 880, 0.2, 0.09);
+        onChoose(opponent);
+      },
+    });
 
     // おすすめの 1 枚だけが、ゆっくり大きくなったり戻ったりする。
     if (halo && !prefersReducedMotion()) {
@@ -66,7 +65,7 @@ export function addOpponentSelect(scene: Phaser.Scene, beaten: ReadonlySet<Level
 function addCrownRow(scene: Phaser.Scene, beaten: ReadonlySet<Level>) {
   const isComplete = OPPONENTS.every(({ level }) => beaten.has(level));
   const centerX = 520;
-  const y = 62;
+  const y = 58;
   OPPONENTS.forEach(({ level }, index) => {
     const crown = addCrown(scene, centerX + (index - 1) * (isComplete ? 96 : 84), y, isComplete ? 88 : 68, beaten.has(level));
     if (!isComplete || prefersReducedMotion()) return;
@@ -74,23 +73,15 @@ function addCrownRow(scene: Phaser.Scene, beaten: ReadonlySet<Level>) {
   });
   if (!isComplete) return;
   for (const side of [-1, 1]) {
-    scene.add.star(centerX + side * 166, y + 4, 5, 11, 23, 0xffd43b).setStrokeStyle(4, 0xffffff);
+    scene.add.star(centerX + side * 166, y + 4, 5, 11, 23, 0xffd43b).setStrokeStyle(3, 0xb87700);
   }
 }
 
-/** おすすめのカードの後ろの、黄色い光 */
+/** おすすめの札の後ろの、金色の光 */
 function addHalo(scene: Phaser.Scene, y: number) {
   const halo = scene.add.graphics({ x: CENTER_X, y });
-  for (const [grow, alpha] of [[28, 0.35], [18, 0.55], [10, 1]]) {
-    halo
-      .fillStyle(0xfff27a, alpha)
-      .fillRoundedRect(
-        -CARD_WIDTH / 2 - grow,
-        -CARD_HEIGHT / 2 - grow,
-        CARD_WIDTH + grow * 2,
-        CARD_HEIGHT + CARD_DEPTH + grow * 2,
-        52 + Math.min(grow, CARD_EDGE),
-      );
+  for (const [grow, color, alpha] of [[27, 0xffc933, 0.35], [18, 0xffc933, 0.6], [9, 0xffe37a, 1]]) {
+    halo.fillStyle(color, alpha).fillPoints(platePoints(CARD_WIDTH + grow * 2, CARD_HEIGHT + PLATE_DEPTH + grow * 2, 18 + grow / 2, PLATE_DEPTH / 2), true);
   }
   return halo;
 }

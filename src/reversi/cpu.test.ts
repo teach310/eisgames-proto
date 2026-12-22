@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
-import { BOARD_SIZES } from './boardSize';
 import { chooseMove, type Level } from './cpu';
 import { type Board, createBoard, findFlips, findMoves, findNextTurn, findWinner, placeStone, type Stone } from './rules';
+import { BOARD_SIZES, STONES } from './settings';
 
 type Player = (board: Board, stone: Stone, random: () => number) => number;
 
@@ -30,30 +30,32 @@ function createRandom(seed: number) {
   };
 }
 
-/** 先手（黒）が勝った割合。引き分けは勝ちに入れない。 */
-function measureWinRate(size: number, black: Player, white: Player, games = 1000): number {
+/** human の石で打つほうが勝った割合。引き分けは勝ちに入れない。 */
+function measureWinRate(size: number, stone: Stone, human: Player, computer: Player, games = 700): number {
   const random = createRandom(1);
   let wins = 0;
   for (let i = 0; i < games; i++) {
     let board = createBoard(size);
     let turn: Stone | null = 'black';
     while (turn) {
-      board = placeStone(board, (turn === 'black' ? black : white)(board, turn, random), turn);
+      board = placeStone(board, (turn === stone ? human : computer)(board, turn, random), turn);
       turn = findNextTurn(board, turn).turn;
     }
-    if (findWinner(board) === 'black') wins += 1;
+    if (findWinner(board) === stone) wins += 1;
   }
   return wins / games;
 }
 
-describe.each(BOARD_SIZES)('%d マスの盤での強さ（先手が遊ぶ人、後手がコンピューター）', (size) => {
+const CASES = BOARD_SIZES.flatMap((size) => STONES.map((stone) => [size, stone] as const));
+
+describe.each(CASES)('%d マスの盤で、遊ぶ人が %s のときの強さ', (size, stone) => {
   const rates = Object.fromEntries(
     (['weak', 'normal', 'strong'] as const).map((level) => [
       level,
-      { random: measureWinRate(size, randomPlayer, cpu(level)), greedy: measureWinRate(size, greedyPlayer, cpu(level)) },
+      { random: measureWinRate(size, stone, randomPlayer, cpu(level)), greedy: measureWinRate(size, stone, greedyPlayer, cpu(level)) },
     ]),
   );
-  console.log(size, JSON.stringify(rates));
+  console.log(size, stone, JSON.stringify(rates));
 
   test('「よわい」には、でたらめに打ってもたいてい勝てる', () => {
     expect(rates.weak.random).toBeGreaterThan(0.85);
@@ -67,7 +69,7 @@ describe.each(BOARD_SIZES)('%d マスの盤での強さ（先手が遊ぶ人、�
 
   test('「つよい」は「ふつう」より勝ちにくい', () => {
     expect(rates.strong.random).toBeLessThan(rates.normal.random - 0.1);
-    expect(measureWinRate(size, cpu('normal'), cpu('strong'))).toBeLessThan(0.4);
+    expect(measureWinRate(size, stone, cpu('normal'), cpu('strong'))).toBeLessThan(0.4);
   });
 });
 

@@ -48,9 +48,9 @@ export function addStone(scene: Phaser.Scene, x: number, y: number, stone: Stone
   return scene.add.image(x, y, stoneTexture(scene, size, ANGLES[stone]));
 }
 
-/** ひっくり返る途中の絵を先に全部描いておく。遊んでいる途中で描いて、動きが引っかかるのを防ぐ。 */
-export function prepareFlip(scene: Phaser.Scene, size: number) {
-  for (let step = 0; step <= FLIP_STEPS; step++) stoneTexture(scene, size, (step / FLIP_STEPS) * 180);
+/** ひっくり返る途中の絵を描く仕事を、1 枚ずつに分けて返す。先に全部描いておくと、遊んでいる途中で動きが引っかからない。 */
+export function flipPictureJobs(scene: Phaser.Scene, size: number): (() => void)[] {
+  return Array.from({ length: FLIP_STEPS + 1 }, (_, step) => () => void stoneTexture(scene, size, (step / FLIP_STEPS) * 180));
 }
 
 /** 石を持ち上げながら 1 回ひっくり返す。 */

@@ -147,7 +147,7 @@ function paintCrown(ctx: CanvasRenderingContext2D, won: boolean) {
     ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
     ctx.fill();
     ctx.setLineDash([15, 17]);
-    ctx.strokeStyle = '#4a93b8';
+    ctx.strokeStyle = '#a98246';
     ctx.stroke();
     return;
   }

@@ -4,9 +4,9 @@
 
 | ゲーム | 遊び方 |
 | --- | --- |
-| リバーシ | コンピューターと交代で石を置き、はさんだ石をひっくり返す。最後に多いほうが勝ち。遊ぶ人が黒で先手。盤は 6x6（ふつう）と 8x8（おおきい）から選べて、相手はひよこ・いぬ・らいおんの順に強くなる。勝つと王冠がもらえる。小さい子ども向けに、置ける場所が光り、文字はひらがなとカタカナだけ |
+| リバーシ | コンピューターと交代で石を置き、はさんだ石をひっくり返す。最後に多いほうが勝ち。黒が先手で、遊ぶ人は黒と白のどちらでも選べる。盤は 6x6（ふつう）と 8x8（おおきい）から選べて、相手はひよこ・いぬ・らいおんの順に強くなる。勝つと王冠がもらえる。小さい子ども向けに、置ける場所が光り、文字はひらがなとカタカナだけ |
 
-操作は、指かマウスで押すだけです。ページを開いたら「はじめる」を押すと、曲が鳴ってゲームを選べます（ブラウザは、画面に触れるまで音を出せないため）。どの相手に勝ったかの記録と、選んだ盤の大きさは、遊んでいる端末の中（ブラウザの localStorage）だけに残ります。
+操作は、指かマウスで押すだけです。ページを開くとタイトルが出て、「はじめる」を押すと、曲が鳴ってメニューに変わります（ブラウザは、画面に触れるまで音を出せないため）。どの相手に勝ったかの記録と、選んだ石の色と盤の大きさは、遊んでいる端末の中（ブラウザの localStorage）だけに残ります。
 
 ## 起動方法
 
@@ -26,7 +26,7 @@ npm run dev
 | コマンド | すること |
 | --- | --- |
 | `npm run typecheck` | 型チェック |
-| `npm test` | リバーシのルール、コンピューターの強さ、相手のおすすめ、勝った記録、盤の大きさの記録、BGM の楽譜の自動テスト |
+| `npm test` | リバーシのルール、コンピューターの強さ、相手のおすすめ、勝った記録、石の色と盤の大きさの記録、「もどす」、BGM の楽譜の自動テスト |
 | `npm run build` | 型チェックをして、配布用のファイルを `dist/` に作る |
 | `npm run preview` | `dist/` の中身をブラウザで確認する |
 
@@ -35,31 +35,36 @@ npm run dev
 ## ファイル構成
 
 ```
-index.html                      ページ。ゲームを表示する場所と、選ぶ画面と対戦画面の背景の CSS がある
+index.html                      ページ。ゲームを表示する場所と、背景や、画面の切り替えの動きの CSS がある
 src/main.ts                     Phaser の起動と設定
 src/games.ts                    ゲームの一覧（名前、ボタンの絵、シーン）
 src/common.ts                   画面の大きさ、文字、ボタンなど、どのゲームからも使うもの
 src/cardButton.ts               縁と厚みのある、カードの形のボタン
 src/canvasTexture.ts            コードで描いた絵を取っておいて使い回す
 src/sound.ts                    短い効果音を作って鳴らす
-src/music/songs.ts              BGM の楽譜（選ぶ画面の曲と、対戦の曲）
+src/music/songs.ts              BGM の楽譜（メニューの曲と、リバーシの曲）
 src/music/renderSong.ts         楽譜から、1 周ぶんの音のデータを作る
 src/music/music.ts              BGM を鳴らし、画面に合わせて切り替える
-src/scenes/MenuScene.ts         ゲームを選ぶ画面と、最初の「はじめる」のボタン
-src/menuBackground.ts           ゲームや相手を選ぶ画面の後ろを流れる図形
+src/scenes/MenuScene.ts         タイトル画面と、ゲームを選ぶ画面
+src/titleShapes.ts              タイトル画面の図形と、飛び散る動き
+src/menuBackground.ts           ゲームを選ぶ画面の後ろを流れる図形
 src/scenes/ReversiScene.ts      リバーシの画面と、番の進み方
 src/reversi/rules.ts            リバーシのルール
-src/reversi/boardSize.ts        選べる盤の大きさと、選んだ大きさの記録
-src/reversi/boardSizeSelect.ts  相手を選ぶ画面の、盤の大きさのボタン
+src/reversi/match.ts            1 回の対戦の、今の盤と「もどす」と勝ち負け
+src/reversi/settings.ts         石の色と盤の大きさの、選べる値と記録
+src/reversi/settingSelect.ts    相手を選ぶ画面の、石の色と盤の大きさのボタン
 src/reversi/cpu.ts              コンピューターの手の選び方
 src/reversi/opponents.ts        対戦相手の一覧と、おすすめの決め方
 src/reversi/opponentSelect.ts   相手を選ぶ画面
 src/reversi/animals.ts          どうぶつの顔、王冠、指さしの手の絵
 src/reversi/progress.ts         勝った相手の記録
 src/reversi/cornerEffect.ts     角を取ったときの演出と印
-src/reversi/roomBackground.ts   対戦画面の和紙の背景
-src/reversi/boardFrame.ts       盤のまわりの木の枠
-src/reversi/japaneseStyle.ts    対戦画面の和の色と、木札の形のボタン
+src/reversi/fusuma.ts           メニューとリバーシの間で、ふすまが閉まって開く切り替え
+src/reversi/prepare.ts          大きな絵を、メニューの間に少しずつ描いておく
+src/reversi/roomBackground.ts   リバーシの画面の和紙の背景
+src/reversi/washiArt.ts         背景とふすまで使う和の絵
+src/reversi/boardFrame.ts       盤の大きさと、まわりの木の枠
+src/reversi/japaneseStyle.ts    リバーシの画面の和の色と、木札の形のボタン
 src/reversi/stone.ts            石の絵と、ひっくり返る動き
 src/reversi/picture.ts          選ぶ画面のボタンに出す絵
 src/**/*.test.ts                自動テスト
@@ -108,7 +113,7 @@ src/**/*.test.ts                自動テスト
    { key: MyScene.KEY, title: 'あたらしい', createPicture: createMyPicture, scene: MyScene },
    ```
 
-選ぶ画面のボタンと Phaser への登録は、この一覧から作られます。ボタンの大きさと並べ方は、本数に合わせて自動で決まります。名前は 5 文字くらいまでがきれいに収まります。
+選ぶ画面のボタンと Phaser への登録は、この一覧から作られます。リバーシの行にある `enter`（切り替えの動き）と `prepare`（先に用意するもの）は、なくてもかまいません。ボタンの大きさと並べ方は、本数に合わせて自動で決まります。名前は 5 文字くらいまでがきれいに収まります。
 
 ## 使っている Phaser の仕組み
 

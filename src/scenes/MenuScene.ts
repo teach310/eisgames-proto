@@ -5,10 +5,21 @@ import { type GameEntry, games } from '../games';
 import { showMenuBackground } from '../menuBackground';
 import { playMusic, prepareMusic } from '../music/music';
 import { playTone, unlockSound } from '../sound';
+import { showTitleShapes } from '../titleShapes';
 
 const CENTER_X = GAME_WIDTH / 2;
 
 const TITLE = 'ミニゲーム';
+/** タイトル画面での、題名の文字の場所と傾き。2 段に分けて、メニューの題名より大きく見せる。 */
+const BIG_LETTERS = [
+  { x: 252, y: 300, angle: -9 },
+  { x: 468, y: 286, angle: 8 },
+  { x: 146, y: 520, angle: -7 },
+  { x: 360, y: 536, angle: 5 },
+  { x: 574, y: 516, angle: 10 },
+];
+const BIG_SCALE = 1.62;
+const START_BUTTON_Y = 910;
 const TITLE_COLORS = ['#f03e3e', '#f76707', '#2b8a3e', '#1c6fd6', '#9c36b5'];
 
 /** ボタンの縁の色と、下に見える厚みの色。ゲームの順に使い、足りなくなったら最初に戻る。 */
@@ -26,14 +37,14 @@ const CARD_AREA = { x: 40, y: 400, width: GAME_WIDTH - 80, height: 820 };
 const CARD_GAP = 36;
 
 /** 「はじめる」を押したあと、続けて押した指がゲームを選ばないように待つ時間（ミリ秒） */
-const UNLOCK_WAIT = 900;
+const UNLOCK_WAIT = 1200;
 /** 押し続けていても、待つのはここまで（ミリ秒） */
 const UNLOCK_LIMIT = 3000;
 
 /**
  * ゲームを選ぶ画面。games.ts の一覧を、絵のボタンにして並べる。
  * ブラウザの決まりで、画面に触れるまで音を出せない。そこで、ページを開いたときだけ
- * 先に「はじめる」のボタンを出し、押されてから曲を鳴らしてゲームを並べる。
+ * 先にタイトルと「はじめる」のボタンを出し、押されたら曲を鳴らして、そのままメニューに変わる。
  */
 export class MenuScene extends Phaser.Scene {
   /** 「はじめる」を押したかどうか。ゲームから戻ったときは、もう聞かない。 */
@@ -45,17 +56,56 @@ export class MenuScene extends Phaser.Scene {
 
   create() {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, showMenuBackground());
-    this.addTitle();
+    const letters = this.addTitle();
     if (this.hasBegun) {
-      this.showGames(0, { isPressed: false });
-    } else {
-      prepareMusic(this);
-      this.showStartButton();
+      letters.forEach((letter, i) => {
+        this.popIn(letter, 1, i * 80);
+        this.hop(letter, i, 1600);
+      });
+      this.addGames({ isPressed: false }).show(350);
+      return;
     }
+    prepareMusic(this);
+    this.showTitleScreen(letters);
   }
 
-  /** 大きな「はじめる」ボタンを出す。ボタンの外や、ゲームの画面の外側を押しても始まる。 */
-  private showStartButton() {
+  /** タイトル画面。題名を大きく出し、色とりどりの図形で囲む。ボタンの外や、ゲームの画面の外側を押しても始まる。 */
+  private showTitleScreen(letters: Phaser.GameObjects.Text[]) {
+    const isReduced = prefersReducedMotion();
+    const shapes = showTitleShapes();
+    letters.forEach((letter, i) => {
+      const { x, y, angle } = BIG_LETTERS[i];
+      letter.setPosition(x, y).setAngle(angle).setScale(BIG_SCALE);
+      if (isReduced) return;
+      this.tweens.add({ targets: letter, y: y - 26, duration: 300, delay: 300 + i * 130, ease: 'Sine.Out', yoyo: true, repeat: -1, repeatDelay: 1100 });
+    });
+    // 押したあとの動きが引っかからないように、ゲームのボタンも先に作って隠しておく。
+    const lock = { isPressed: true };
+    const menuParts = this.addGames(lock);
+    const button = this.addStartButton();
+
+    const press = () => {
+      this.tweens.killTweensOf(button);
+      button.setScale(0.92);
+    };
+    const begin = () => {
+      for (const [type, listener] of listeners) document.removeEventListener(type, listener);
+      this.hasBegun = true;
+      unlockSound(this, () => [523, 659, 784, 1047].forEach((frequency, i) => playTone(this, frequency, 0.16, i * 0.07)));
+      shapes.burst(isReduced);
+      this.tweens.killTweensOf([button, ...letters]);
+      // ボタンは、ふくらんではじける。
+      this.tweens.add({ targets: button, scale: isReduced ? 1 : 1.25, alpha: 0, duration: 170, ease: 'Quad.Out', onComplete: () => button.destroy() });
+      letters.forEach((letter, i) => this.sendToMenu(letter, i, isReduced));
+      menuParts.show(isReduced ? 0 : 620);
+      this.unlockLater(lock);
+    };
+    const listeners = [['pointerdown', press], ['pointerup', begin], ['keydown', begin]] as const;
+    for (const [type, listener] of listeners) document.addEventListener(type, listener);
+  }
+
+  /** 大きな「はじめる」のボタン。押したことはページ全体で受け取るので、ここでは受け取らない。 */
+  private addStartButton() {
     const triangle = this.add.graphics();
     triangle.fillStyle(0xf76707).lineStyle(16, 0xf76707);
     const points = [[-250, -52], [-250, 52], [-164, 0]].map(([x, y]) => new Phaser.Math.Vector2(x, y));
@@ -63,86 +113,101 @@ export class MenuScene extends Phaser.Scene {
     const label = addText(this, 58, 0, 'はじめる', 98, { fontStyle: 'bold', color: '#3b2a1a' }).setOrigin(0.5);
     const button = addCardButton(this, {
       width: 640,
-      height: 290,
+      height: 280,
       colors: CARD_COLORS[0],
       content: [triangle, label],
-      // 押したことは、ページ全体で受け取る。
       lock: { isPressed: true },
       onPress: () => {},
-    }).setPosition(CENTER_X, 740);
+    }).setPosition(CENTER_X, START_BUTTON_Y);
     if (!prefersReducedMotion()) {
-      this.tweens.add({ targets: button, scale: 1.05, duration: 700, ease: 'Sine.InOut', yoyo: true, repeat: -1 });
+      this.tweens.add({ targets: button, scale: 1.05, duration: 600, ease: 'Sine.InOut', yoyo: true, repeat: -1 });
     }
-
-    const press = () => {
-      this.tweens.killTweensOf(button);
-      button.setScale(0.94);
-    };
-    const begin = () => {
-      document.removeEventListener('pointerdown', press);
-      document.removeEventListener('pointerup', begin);
-      document.removeEventListener('keydown', begin);
-      this.hasBegun = true;
-      unlockSound(this, () => {
-        playTone(this, 660);
-        playTone(this, 880, 0.2, 0.09);
-      });
-      this.tweens.killTweensOf(button);
-      this.tweens.add({ targets: button, scale: 0.7, alpha: 0, duration: 220, ease: 'Sine.In', onComplete: () => button.destroy() });
-
-      const lock = { isPressed: true };
-      this.showGames(200, lock);
-      // 動きの遅い端末でも待ちが延びないように、ゲームの中の時計ではなく、実際の時間で測る。
-      const unlockLater = () => window.setTimeout(() => (lock.isPressed = false), UNLOCK_WAIT);
-      let timer = unlockLater();
-      const extend = () => {
-        window.clearTimeout(timer);
-        if (lock.isPressed) timer = unlockLater();
-      };
-      document.addEventListener('pointerdown', extend);
-      window.setTimeout(() => document.removeEventListener('pointerdown', extend), UNLOCK_LIMIT);
-    };
-    document.addEventListener('pointerdown', press);
-    document.addEventListener('pointerup', begin);
-    document.addEventListener('keydown', begin);
+    return button;
   }
 
-  private showGames(delay: number, lock: { isPressed: boolean }) {
-    playMusic(this, 'menu');
-    const guide = addText(this, CENTER_X, 330, 'おして あそぼう！', 44, { fontStyle: 'bold', color: '#17405e' }).setOrigin(0.5);
-    if (delay > 0) this.popIn(guide, 1, delay);
-
-    const { positions, scale } = layOutCards(games.length);
-    games.forEach((game, index) => {
-      const card = this.addCard(game, index, lock).setPosition(positions[index].x, positions[index].y);
-      this.popIn(card, scale, delay === 0 ? 350 + index * 100 : delay + index * 100);
+  /** 題名の文字を、上へ跳ねさせてから、メニューでの場所に収める。 */
+  private sendToMenu(letter: Phaser.GameObjects.Text, i: number, isReduced: boolean) {
+    const { x, y, angle } = menuLetter(i);
+    if (isReduced) {
+      letter.setPosition(x, y).setAngle(angle).setScale(1);
+      this.tweens.add({ targets: letter, alpha: { from: 0, to: 1 }, duration: 200 });
+      return;
+    }
+    const delay = i * 45;
+    this.tweens.add({ targets: letter, x, angle, scale: 1, duration: 620, delay, ease: 'Sine.InOut' });
+    this.tweens.chain({
+      targets: letter,
+      tweens: [
+        { y: 80, duration: 360, delay, ease: 'Quad.Out' },
+        { y, duration: 380, ease: 'Bounce.Out' },
+      ],
     });
+    this.hop(letter, i, 2600);
   }
 
-  /** 題名を 1 文字ずつ、色と傾きを変えて置く。順に飛び出したあと、ときどき順に跳ねる。 */
+  /** 続けて押した指がゲームを選ばないように、しばらく押せなくする。押している間は、もう少し延ばす。 */
+  private unlockLater(lock: { isPressed: boolean }) {
+    // 動きの遅い端末でも待ちが延びないように、ゲームの中の時計ではなく、実際の時間で測る。
+    const startTimer = () => window.setTimeout(() => (lock.isPressed = false), UNLOCK_WAIT);
+    let timer = startTimer();
+    const extend = () => {
+      window.clearTimeout(timer);
+      if (lock.isPressed) timer = startTimer();
+    };
+    document.addEventListener('pointerdown', extend);
+    window.setTimeout(() => document.removeEventListener('pointerdown', extend), UNLOCK_LIMIT);
+  }
+
+  /** ゲームのボタンを隠して並べる。show を呼ぶと、曲を鳴らして、ぽんと出す。 */
+  private addGames(lock: { isPressed: boolean }) {
+    const guide = addText(this, CENTER_X, 330, 'おして あそぼう！', 44, { fontStyle: 'bold', color: '#17405e' })
+      .setOrigin(0.5)
+      .setVisible(false);
+    const { positions, scale } = layOutCards(games.length);
+    const cards = games.map((game, index) => {
+      game.prepare?.(this);
+      const { x, y } = positions[index];
+      return this.addCard(game, index, lock).setPosition(x, y).setScale(scale).setVisible(false);
+    });
+
+    const show = (delay: number) => {
+      playMusic(this, 'menu');
+      guide.setVisible(true);
+      if (!prefersReducedMotion()) this.tweens.add({ targets: guide.setAlpha(0), alpha: 1, duration: 250, delay });
+      cards.forEach((card, index) => this.popIn(card.setVisible(true), scale, delay + index * 100));
+    };
+    return { show };
+  }
+
+  /** 題名を 1 文字ずつ、色と傾きを変えて置く。 */
   private addTitle() {
-    [...TITLE].forEach((char, i) => {
-      const x = CENTER_X + (i - (TITLE.length - 1) / 2) * 128;
-      const letter = addText(this, x, 190, char, 132, {
+    return [...TITLE].map((char, i) => {
+      const { x, y, angle } = menuLetter(i);
+      const letter = addText(this, x, y, char, 132, {
         fontStyle: 'bold',
         color: TITLE_COLORS[i % TITLE_COLORS.length],
         stroke: '#ffffff',
         strokeThickness: 26,
         padding: { x: 10, y: 16 },
+        // タイトル画面では大きくして使うので、ぼやけないように細かく描く。
+        resolution: this.hasBegun ? 1 : BIG_SCALE,
       });
-      letter.setOrigin(0.5).setAngle(i % 2 === 0 ? -6 : 6);
-      this.popIn(letter, 1, i * 80);
-      if (prefersReducedMotion()) return;
-      this.tweens.add({
-        targets: letter,
-        y: 164,
-        duration: 260,
-        ease: 'Sine.Out',
-        yoyo: true,
-        delay: 1600 + i * 110,
-        repeat: -1,
-        repeatDelay: 3200,
-      });
+      return letter.setOrigin(0.5).setAngle(angle);
+    });
+  }
+
+  /** 題名の文字を、ときどき順に跳ねさせる。 */
+  private hop(letter: Phaser.GameObjects.Text, i: number, delay: number) {
+    if (prefersReducedMotion()) return;
+    this.tweens.add({
+      targets: letter,
+      y: menuLetter(i).y - 26,
+      duration: 260,
+      ease: 'Sine.Out',
+      yoyo: true,
+      delay: delay + i * 110,
+      repeat: -1,
+      repeatDelay: 3200,
     });
   }
 
@@ -168,7 +233,7 @@ export class MenuScene extends Phaser.Scene {
       colors,
       content: [picture, corners, name],
       lock,
-      onPress: () => this.scene.start(game.key),
+      onPress: () => (game.enter ? game.enter(this) : this.scene.start(game.key)),
     });
   }
 
@@ -179,6 +244,11 @@ export class MenuScene extends Phaser.Scene {
     target.setScale(0);
     this.tweens.add({ targets: target, scale, delay, duration: 420, ease: 'Back.Out' });
   }
+}
+
+/** メニューでの、題名の i 番目の文字の場所と傾き */
+function menuLetter(i: number) {
+  return { x: CENTER_X + (i - (TITLE.length - 1) / 2) * 128, y: 190, angle: i % 2 === 0 ? -6 : 6 };
 }
 
 /** ボタンの位置と大きさを決める。1〜3 列のうち、ボタンが一番大きくなる列の数にする。 */

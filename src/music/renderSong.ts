@@ -15,6 +15,20 @@ const ATTACK_SECONDS = 0.005;
  * 長く遊んでも音の部品は増えない。最後の音の余韻は頭に重ね、つなぎ目が分からないようにする。
  */
 export function renderSong(song: Song, sampleRate: number): Float32Array<ArrayBuffer> {
+  return finishSteps(renderSongSteps(song, sampleRate));
+}
+
+type SongSteps = Generator<void, Float32Array<ArrayBuffer>>;
+
+/** 残りを最後まで一気に作る。 */
+export function finishSteps(steps: SongSteps) {
+  let step = steps.next();
+  while (!step.done) step = steps.next();
+  return step.value;
+}
+
+/** renderSong を、音 1 つずつに区切って進める。間を空けて進めれば、画面の動きが止まらない。 */
+export function* renderSongSteps(song: Song, sampleRate: number): SongSteps {
   const { notes, seconds } = readSong(song);
   const samples = new Float32Array(Math.round(seconds * sampleRate));
   // 同じ楽器の同じ高さの音は、1 度だけ作って使い回す。
@@ -25,11 +39,15 @@ export function renderSong(song: Song, sampleRate: number): Float32Array<ArrayBu
     tones.set(key, tone);
     const start = Math.round(time * sampleRate);
     for (let i = 0; i < tone.length; i++) samples[(start + i) % samples.length] += tone[i] * volume;
+    yield;
   }
 
   // 曲によって大きさが変わらないように、一番大きいところを 1 にそろえる。
-  const peak = samples.reduce((max, sample) => Math.max(max, Math.abs(sample)), 0);
-  return samples.map((sample) => sample / peak);
+  let peak = 0;
+  for (const sample of samples) peak = Math.max(peak, Math.abs(sample));
+  yield;
+  for (let i = 0; i < samples.length; i++) samples[i] /= peak;
+  return samples;
 }
 
 /** はじいた音を 1 つ作る。だんだん小さくなる波を、音色の成分の数だけ重ねる。 */

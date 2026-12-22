@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { addText } from '../common';
 
-// リバーシの対戦画面の、和の色と部品。
+// リバーシの画面の、和の色と部品。
 
 /** 文字の色。明るい和紙の上で読めるように、白く縁取って使う。 */
 export const INK = '#3d2616';
@@ -20,16 +20,17 @@ interface PlateColors {
   text: string;
 }
 
-/** 木札の色。朱、藍、抹茶、木のまま */
+/** 木札の色。朱、藍、抹茶、山吹、木のまま */
 export const PLATES = {
   red: { face: 0xd24a30, side: 0x8f2a17, line: 0xf6cf7a, text: '#ffffff' },
   blue: { face: 0x2f659c, side: 0x1b3f66, line: 0xf6cf7a, text: '#ffffff' },
   green: { face: 0x5c8a35, side: 0x3a5c1e, line: 0xf6e3a0, text: '#ffffff' },
+  yellow: { face: 0xf2b632, side: 0xa97410, line: 0xfff0b8, text: INK },
   wood: { face: 0xe9bd7c, side: 0xa8743a, line: 0xc58f4c, text: INK },
 } satisfies Record<string, PlateColors>;
 
 /** 木札の厚み。押すと、この分だけ沈む。 */
-const PLATE_DEPTH = 12;
+export const PLATE_DEPTH = 12;
 
 /** 白く縁取った文字を、真ん中をそろえて置く。 */
 export function addOutlinedText(scene: Phaser.Scene, x: number, y: number, text: string, fontSize: number, color: string) {
@@ -44,7 +45,7 @@ export function addOutlinedText(scene: Phaser.Scene, x: number, y: number, text:
 
 /**
  * 角を落とした木札の形のボタン。押している間は沈む。x と y は、札の面の真ん中。
- * content は、文字か、真ん中を (0, 0) として描いた絵。
+ * content は、文字か、真ん中を (0, 0) として置いた絵の並び。絵のときは、札に貼った和紙の上にのせる。
  */
 export function addPlateButton(
   scene: Phaser.Scene,
@@ -54,7 +55,7 @@ export function addPlateButton(
     width: number;
     height: number;
     colors: PlateColors;
-    content: { text: string; fontSize: number } | Phaser.GameObjects.Graphics;
+    content: { text: string; fontSize: number } | Phaser.GameObjects.GameObject[];
     onClick: () => void;
   },
 ): Phaser.GameObjects.Container {
@@ -76,11 +77,12 @@ export function addPlateButton(
   }
   plate.lineStyle(3, colors.line, 0.95).strokePoints(platePoints(width - 16, height - 16, 13), true, true);
 
-  const label =
-    content instanceof Phaser.GameObjects.Graphics
-      ? content
-      : addText(scene, 0, 0, content.text, content.fontSize, { fontStyle: 'bold', color: colors.text }).setOrigin(0.5);
-  const face = scene.add.container(0, 0, [plate, label]);
+  const isPicture = Array.isArray(content);
+  if (isPicture) plate.fillStyle(PAPER).fillPoints(platePoints(width - 40, height - 40, 13), true);
+  const contents = isPicture
+    ? content
+    : [addText(scene, 0, 0, content.text, content.fontSize, { fontStyle: 'bold', color: colors.text }).setOrigin(0.5)];
+  const face = scene.add.container(0, 0, [plate, ...contents]);
 
   const hitArea = scene.add
     .zone(0, PLATE_DEPTH / 2, width, height + PLATE_DEPTH)
@@ -104,7 +106,7 @@ export function addPlateButton(
 }
 
 /** 四つの角を cut だけ落とした四角形 */
-function platePoints(width: number, height: number, cut: number, offsetY = 0) {
+export function platePoints(width: number, height: number, cut: number, offsetY = 0) {
   const x = width / 2;
   const y = height / 2;
   return [

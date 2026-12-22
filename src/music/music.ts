@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { renderSong } from './renderSong';
+import { finishSteps, renderSongSteps } from './renderSong';
 import { type SongName, SONGS } from './songs';
 
 // BGM を鳴らす。同時に鳴らす曲は 1 つだけで、画面を移るときは、前の曲を小さくしながら次の曲を大きくする。
@@ -10,6 +10,9 @@ const VOLUMES: Record<SongName, number> = { menu: 0.1, room: 0.09 };
 const SOFT = 0.35;
 /** 大きさがなめらかに変わる速さ（秒）。この 5 倍ほどたつと、ほぼ変わり終わる。 */
 const FADE = 0.25;
+/** 曲を先に作っておくときに、続けて使う時間と、空ける時間（ミリ秒） */
+const WORK_TIME = 6;
+const BREAK_TIME = 20;
 
 interface Track {
   name: SongName;
@@ -20,14 +23,15 @@ interface Track {
 
 class MusicPlayer {
   private readonly buffers: Partial<Record<SongName, AudioBuffer>> = {};
+  /** 作りかけの曲 */
+  private readonly steps: Partial<Record<SongName, ReturnType<typeof renderSongSteps>>> = {};
   private track: Track | null = null;
   /** ページに戻ったときの、音の時計。戻ったのに進んでいなければ、止まったままだと分かる。 */
   private timeAtReturn = -1;
 
   constructor(private readonly sound: Phaser.Sound.WebAudioSoundManager) {
-    this.getBuffer('menu');
-    // 最初の画面を待たせないように、対戦の曲は後から作る。
-    setTimeout(() => this.getBuffer('room'), 1000);
+    // 最初の画面を止めないように、少しずつ作る。できあがる前に鳴らすときは、残りをその場で作る。
+    void this.prepareSlowly('menu').then(() => this.prepareSlowly('room'));
     this.followPage();
   }
 
@@ -50,14 +54,30 @@ class MusicPlayer {
     gain.gain.setTargetAtTime(volume, now + seconds, FADE);
   }
 
-  private getBuffer(name: SongName) {
-    return (this.buffers[name] ??= this.createBuffer(name));
+  private getSteps(name: SongName) {
+    return (this.steps[name] ??= renderSongSteps(SONGS[name], this.sound.context.sampleRate));
   }
 
-  private createBuffer(name: SongName) {
-    const { sampleRate } = this.sound.context;
-    const samples = renderSong(SONGS[name], sampleRate);
-    const buffer = new AudioBuffer({ length: samples.length, sampleRate, numberOfChannels: 1 });
+  private async prepareSlowly(name: SongName) {
+    const steps = this.getSteps(name);
+    while (!this.buffers[name]) {
+      const end = performance.now() + WORK_TIME;
+      while (performance.now() < end) {
+        const step = steps.next();
+        if (!step.done) continue;
+        this.buffers[name] = this.createBuffer(step.value);
+        break;
+      }
+      await new Promise((resolve) => window.setTimeout(resolve, BREAK_TIME));
+    }
+  }
+
+  private getBuffer(name: SongName) {
+    return (this.buffers[name] ??= this.createBuffer(finishSteps(this.getSteps(name))));
+  }
+
+  private createBuffer(samples: Float32Array<ArrayBuffer>) {
+    const buffer = new AudioBuffer({ length: samples.length, sampleRate: this.sound.context.sampleRate, numberOfChannels: 1 });
     buffer.copyToChannel(samples, 0);
     return buffer;
   }

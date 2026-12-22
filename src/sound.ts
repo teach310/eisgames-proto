@@ -23,6 +23,31 @@ export function playTone(scene: Phaser.Scene, frequency: number, seconds = 0.15,
   oscillator.stop(start + seconds);
 }
 
+let noise: AudioBuffer | null = null;
+
+/** 戸がすべるような「すーっ」という音を鳴らす。 */
+export function playSlide({ sound }: Phaser.Scene, seconds: number) {
+  if (!(sound instanceof Phaser.Sound.WebAudioSoundManager) || sound.context.state !== 'running') return;
+  const { context } = sound;
+  noise ??= createNoise(context);
+  const source = new AudioBufferSourceNode(context, { buffer: noise });
+  const filter = new BiquadFilterNode(context, { type: 'bandpass', frequency: 700, Q: 0.8 });
+  const gain = new GainNode(context, { gain: 0 });
+  const now = context.currentTime;
+  gain.gain.setValueAtTime(0, now);
+  gain.gain.linearRampToValueAtTime(0.12, now + seconds * 0.6);
+  gain.gain.linearRampToValueAtTime(0, now + seconds);
+  source.connect(filter).connect(gain).connect(sound.destination);
+  source.start(now, 0, seconds);
+}
+
+/** ざーっという雑音を 1 秒ぶん作る。1 度だけ作って使い回す。 */
+function createNoise({ sampleRate }: BaseAudioContext) {
+  const buffer = new AudioBuffer({ length: sampleRate, sampleRate, numberOfChannels: 1 });
+  buffer.copyToChannel(Float32Array.from({ length: sampleRate }, () => Math.random() * 2 - 1), 0);
+  return buffer;
+}
+
 /** 音を出せるようにする。画面を押した操作の中で呼ぶ。出せるようになったら onReady を呼ぶ。 */
 export function unlockSound({ sound }: Phaser.Scene, onReady: () => void) {
   if (!(sound instanceof Phaser.Sound.WebAudioSoundManager)) return;

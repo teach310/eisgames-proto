@@ -1,14 +1,30 @@
 import type Phaser from 'phaser';
 import { canvasTexture } from '../canvasTexture';
 
+// 盤の大きさと、まわりの木の枠。
+// 幅の狭いスマホでも指で押せるように、盤は木の枠を入れて画面の幅いっぱいにする。
+
+/** 盤の 1 辺。6 と 8 のどちらでも割り切れる大きさ。マスが少ない盤では、その分マスと石が大きくなる。 */
+export const BOARD_PIXELS = 672;
+/** 木の枠の外側の 1 辺 */
+export const FRAME_SIZE = 716;
 /** 盤の手前に見える、木の厚み */
 const DEPTH = 20;
 
-/** 盤のまわりの木の枠を置く。inner は盤の 1 辺、outer は枠の外側の 1 辺。 */
-export function addBoardFrame(scene: Phaser.Scene, x: number, y: number, inner: number, outer: number) {
-  const side = outer + (DEPTH + 20) * 2;
-  const key = canvasTexture(scene, `reversi-frame-${inner}-${outer}`, side, (ctx) => paintFrame(ctx, inner / 2, outer / 2));
-  return scene.add.image(x, y, key);
+/** 石の直径。boardSize は、1 辺のマスの数。 */
+export function stoneSizeOf(boardSize: number) {
+  return Math.round((BOARD_PIXELS / boardSize) * 0.82);
+}
+
+/** 盤のまわりの木の枠を置く。 */
+export function addBoardFrame(scene: Phaser.Scene, x: number, y: number) {
+  return scene.add.image(x, y, frameTexture(scene));
+}
+
+/** 枠の絵の名前を返す。まだなければ描く。 */
+export function frameTexture(scene: Phaser.Scene) {
+  const side = FRAME_SIZE + (DEPTH + 20) * 2;
+  return canvasTexture(scene, 'reversi-frame', side, (ctx) => paintFrame(ctx, BOARD_PIXELS / 2, FRAME_SIZE / 2));
 }
 
 function paintFrame(ctx: CanvasRenderingContext2D, inner: number, outer: number) {
