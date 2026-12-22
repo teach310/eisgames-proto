@@ -10,16 +10,18 @@ import { showTitleShapes } from '../titleShapes';
 const CENTER_X = GAME_WIDTH / 2;
 
 const TITLE = 'ミニゲーム';
-/** タイトル画面での、題名の文字の場所と傾き。2 段に分けて、メニューの題名より大きく見せる。 */
-const BIG_LETTERS = [
-  { x: 282, y: 390, angle: -9 },
-  { x: 438, y: 380, angle: 8 },
-  { x: 206, y: 548, angle: -7 },
-  { x: 360, y: 560, angle: 5 },
-  { x: 514, y: 545, angle: 10 },
+/** タイトル画面での、題名の文字の場所と傾き。小さめに 2 段で出して、「はじめる」を押すと大きくなる。 */
+const TITLE_LETTERS = [
+  { x: 302, y: 437, angle: -9 },
+  { x: 418, y: 429, angle: 8 },
+  { x: 244, y: 555, angle: -7 },
+  { x: 360, y: 564, angle: 5 },
+  { x: 476, y: 553, angle: 10 },
 ];
-const BIG_SCALE = 1.17;
-const START_BUTTON_Y = 840;
+const TITLE_SCALE = 0.88;
+/** メニューへ移るとき、いったんここまで大きくしてから、メニューの大きさ（1）に落ち着かせる。 */
+const PEAK_SCALE = 1.2;
+const START_BUTTON_Y = 820;
 /** 「はじめる」のボタンの大きさ。640x280 で作ったものを、縁や文字ごと縮める。 */
 const START_BUTTON_SCALE = 0.62;
 const TITLE_COLORS = ['#f03e3e', '#f76707', '#2b8a3e', '#1c6fd6', '#9c36b5'];
@@ -71,15 +73,15 @@ export class MenuScene extends Phaser.Scene {
     this.showTitleScreen(letters);
   }
 
-  /** タイトル画面。題名をメニューより大きく出し、色とりどりの図形で囲む。ボタンの外や、ゲームの画面の外側を押しても始まる。 */
+  /** タイトル画面。題名を出し、色とりどりの図形で囲む。ボタンの外や、ゲームの画面の外側を押しても始まる。 */
   private showTitleScreen(letters: Phaser.GameObjects.Text[]) {
     const isReduced = prefersReducedMotion();
     const shapes = showTitleShapes(START_BUTTON_Y - GAME_HEIGHT / 2);
     letters.forEach((letter, i) => {
-      const { x, y, angle } = BIG_LETTERS[i];
-      letter.setPosition(x, y).setAngle(angle).setScale(BIG_SCALE);
+      const { x, y, angle } = TITLE_LETTERS[i];
+      letter.setPosition(x, y).setAngle(angle).setScale(TITLE_SCALE);
       if (isReduced) return;
-      this.tweens.add({ targets: letter, y: y - 19, duration: 300, delay: 300 + i * 130, ease: 'Sine.Out', yoyo: true, repeat: -1, repeatDelay: 1100 });
+      this.tweens.add({ targets: letter, y: y - 14, duration: 300, delay: 300 + i * 130, ease: 'Sine.Out', yoyo: true, repeat: -1, repeatDelay: 1100 });
     });
     // 押したあとの動きが引っかからないように、ゲームのボタンも先に作って隠しておく。
     const lock = { isPressed: true };
@@ -127,7 +129,7 @@ export class MenuScene extends Phaser.Scene {
     return button;
   }
 
-  /** 題名の文字を、上へ跳ねさせてから、メニューでの場所に収める。 */
+  /** 題名の文字を、大きくしながら上へ跳ねさせて、メニューでの場所に収める。 */
   private sendToMenu(letter: Phaser.GameObjects.Text, i: number, isReduced: boolean) {
     const { x, y, angle } = menuLetter(i);
     if (isReduced) {
@@ -136,11 +138,19 @@ export class MenuScene extends Phaser.Scene {
       return;
     }
     const delay = i * 45;
-    this.tweens.add({ targets: letter, x, angle, scale: 1, duration: 620, delay, ease: 'Sine.InOut' });
+    this.tweens.add({ targets: letter, x, angle, duration: 620, delay, ease: 'Sine.InOut' });
+    // 大きさは、下の跳ねる動きと同じ 740 ミリ秒で終わらせる。
     this.tweens.chain({
       targets: letter,
       tweens: [
-        { y: 80, duration: 360, delay, ease: 'Quad.Out' },
+        { scale: PEAK_SCALE, duration: 460, delay, ease: 'Sine.InOut' },
+        { scale: 1, duration: 280, ease: 'Sine.InOut' },
+      ],
+    });
+    this.tweens.chain({
+      targets: letter,
+      tweens: [
+        { y: 115, duration: 360, delay, ease: 'Quad.Out' },
         { y, duration: 380, ease: 'Bounce.Out' },
       ],
     });
@@ -191,8 +201,8 @@ export class MenuScene extends Phaser.Scene {
         stroke: '#ffffff',
         strokeThickness: 26,
         padding: { x: 10, y: 16 },
-        // タイトル画面では大きくして使うので、ぼやけないように細かく描く。
-        resolution: this.hasBegun ? 1 : BIG_SCALE,
+        // タイトル画面から移るときは大きくするので、ぼやけないように一番大きいときに合わせて描く。
+        resolution: this.hasBegun ? 1 : PEAK_SCALE,
       });
       return letter.setOrigin(0.5).setAngle(angle);
     });
