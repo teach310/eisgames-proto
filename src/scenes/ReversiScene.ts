@@ -14,6 +14,7 @@ import {
   placeStone,
   type Stone,
 } from '../reversi/rules';
+import { addStone, flipStone, prepareFlip } from '../reversi/stone';
 import { isMuted, playTone, toggleMute } from '../sound';
 
 const CENTER_X = GAME_WIDTH / 2;
@@ -23,7 +24,7 @@ const BOARD_PIXELS = CELL_SIZE * BOARD_SIZE;
 const BOARD_LEFT = (GAME_WIDTH - BOARD_PIXELS) / 2;
 const BOARD_TOP = 398;
 const BOARD_CENTER_Y = BOARD_TOP + BOARD_PIXELS / 2;
-const STONE_SIZE = CELL_SIZE * 0.82;
+const STONE_SIZE = Math.round(CELL_SIZE * 0.82);
 /** マス目の黒い線の太さ */
 const LINE_WIDTH = 3;
 
@@ -41,8 +42,8 @@ const LINE_COLOR = 0x0b1a10;
 /** 置ける場所の、少しだけ明るい緑と、真ん中の小さな点 */
 const OPEN_TILE_COLOR = 0x35a562;
 const OPEN_DOT_COLOR = 0xc5eba0;
+/** 多さの帯の色 */
 const STONE_COLORS: Record<Stone, number> = { black: 0x141414, white: 0xfafafa };
-const STONE_EDGE_COLORS: Record<Stone, number> = { black: 0x4a4a4a, white: 0xb4b4b4 };
 const ACTIVE_COLOR = 0xffe066;
 
 // 待ち時間（ミリ秒）
@@ -56,7 +57,7 @@ const LEVELS: { level: Level; label: string; stars: number; size: number; color:
   { level: 'strong', label: 'つよい', stars: 3, size: 140, color: 0x8a3fb0, pressedColor: 0x652c82 },
 ];
 
-type Disc = Phaser.GameObjects.Arc;
+type Image = Phaser.GameObjects.Image;
 
 /** リバーシ。遊ぶ人（黒）が先に打ち、コンピューター（白）と石をはさみ合う。 */
 export class ReversiScene extends Phaser.Scene {
@@ -74,11 +75,11 @@ export class ReversiScene extends Phaser.Scene {
 
   // 「!」は、コンストラクタではなく startMatch() で必ず入れるという印。
   private tiles: Phaser.GameObjects.Rectangle[] = [];
-  private stones: (Disc | null)[] = [];
-  private openDots: Disc[] = [];
+  private stones: (Image | null)[] = [];
+  private openDots: Phaser.GameObjects.Arc[] = [];
   /** 最後に置いた石に付ける、小さな赤い点 */
-  private lastMark!: Disc;
-  private turnIcons!: Record<Stone, { tile: Phaser.GameObjects.Rectangle; disc: Disc }>;
+  private lastMark!: Phaser.GameObjects.Arc;
+  private turnIcons!: Record<Stone, { tile: Phaser.GameObjects.Rectangle; disc: Image }>;
   private turnText!: Phaser.GameObjects.Text;
   private hintText!: Phaser.GameObjects.Text;
   private scoreBar!: Phaser.GameObjects.Graphics;
@@ -92,6 +93,10 @@ export class ReversiScene extends Phaser.Scene {
 
   constructor() {
     super(ReversiScene.KEY);
+  }
+
+  preload() {
+    prepareFlip(this, STONE_SIZE);
   }
 
   create() {
@@ -116,7 +121,7 @@ export class ReversiScene extends Phaser.Scene {
       };
       addButton(this, CENTER_X, y, 620, 220, start, color, pressedColor);
       this.addTile(170, y, 176);
-      this.bounce(this.addDisc(170, y, 'white', size), index * 150);
+      this.bounce(addStone(this, 170, y, 'white', size), index * 150);
       addText(this, 460, y - 30, label, 68, { fontStyle: 'bold' }).setOrigin(0.5);
       for (let i = 0; i < 3; i++) {
         this.add.star(400 + i * 60, y + 55, 5, 11, 24, i < stars ? 0xffd43b : 0x000000, i < stars ? 1 : 0.25);
@@ -147,10 +152,10 @@ export class ReversiScene extends Phaser.Scene {
 
   private createTurnPanel() {
     this.turnIcons = {
-      black: { tile: this.addTile(100, TURN_Y, 140), disc: this.addDisc(100, TURN_Y, 'black', 110) },
+      black: { tile: this.addTile(100, TURN_Y, 140), disc: addStone(this, 100, TURN_Y, 'black', 100) },
       white: {
         tile: this.addTile(GAME_WIDTH - 100, TURN_Y, 140),
-        disc: this.addDisc(GAME_WIDTH - 100, TURN_Y, 'white', 110),
+        disc: addStone(this, GAME_WIDTH - 100, TURN_Y, 'white', 100),
       },
     };
     this.turnText = addText(this, CENTER_X, 188, '', 42, { fontStyle: 'bold' }).setOrigin(0.5);
@@ -202,7 +207,7 @@ export class ReversiScene extends Phaser.Scene {
     this.stones = this.board.cells.map((cell, index) => {
       if (cell === null) return null;
       const { x, y } = cellCenter(index);
-      return this.addDisc(x, y, cell, STONE_SIZE);
+      return addStone(this, x, y, cell, STONE_SIZE);
     });
     this.lastMark.setVisible(false);
     this.showScore(countStones(this.board));
@@ -294,7 +299,7 @@ export class ReversiScene extends Phaser.Scene {
     this.board = placeStone(this.board, index, stone);
 
     const { x, y } = cellCenter(index);
-    const placed = this.addDisc(x, y, stone, STONE_SIZE);
+    const placed = addStone(this, x, y, stone, STONE_SIZE);
     this.stones[index] = placed;
     this.tweens.add({ targets: placed, scale: { from: 1.5, to: 1 }, duration: 220, ease: 'Back.Out' });
     this.children.bringToTop(this.lastMark.setPosition(x, y).setVisible(true));
@@ -304,7 +309,11 @@ export class ReversiScene extends Phaser.Scene {
     await this.wait(450);
 
     for (const [order, flipped] of flips.entries()) {
-      this.flipStone(flipped, stone);
+      const image = this.stones[flipped];
+      if (image) {
+        this.children.bringToTop(image);
+        flipStone(this, image, stone, STONE_SIZE);
+      }
       count[stone] += 1;
       count[opponentOf(stone)] -= 1;
       this.showScore(count);
@@ -315,32 +324,12 @@ export class ReversiScene extends Phaser.Scene {
     await this.wait(350);
   }
 
-  /** 横幅を 0 まで縮め、色を変えて戻す。くるっと回ったように見える。 */
-  private flipStone(index: number, to: Stone) {
-    const stone = this.stones[index];
-    if (!stone) return;
-    this.children.bringToTop(stone);
-    this.tweens.chain({
-      targets: stone,
-      tweens: [
-        {
-          scaleX: 0,
-          scaleY: 1.2,
-          duration: 130,
-          ease: 'Sine.In',
-          onComplete: () => paintDisc(stone, to),
-        },
-        { scaleX: 1, scaleY: 1, duration: 200, ease: 'Back.Out' },
-      ],
-    });
-  }
-
   private async showResting(resting: Stone) {
     const y = BOARD_CENTER_Y;
     const parts = [
       this.add.rectangle(CENTER_X, y, 600, 420, 0x16204a, 0.95).setRounded(36).setStrokeStyle(6, 0xffffff),
       this.addTile(CENTER_X, y - 85, 180),
-      this.addDisc(CENTER_X, y - 85, resting, 130),
+      addStone(this, CENTER_X, y - 85, resting, 130),
       addText(this, CENTER_X + 150, y - 140, 'ぐう', 40, { color: '#b8c4f0' }).setOrigin(0.5),
       addText(this, CENTER_X, y + 65, `${resting === 'black' ? 'きみ' : 'あいて'}は おやすみ`, 56, { fontStyle: 'bold' }).setOrigin(0.5),
       addText(this, CENTER_X, y + 145, 'おける ところが ないよ', 34, { color: '#dbe3ff' }).setOrigin(0.5),
@@ -422,8 +411,8 @@ export class ReversiScene extends Phaser.Scene {
 
     // 盤と同じ緑の上に、両方の石を並べる。勝ったほうは少し大きくする。
     this.add.rectangle(CENTER_X, 455, 520, 230, BOARD_COLOR).setRounded(28);
-    this.bounce(this.addDisc(235, 462, 'black', winner === 'white' ? 120 : 170));
-    this.bounce(this.addDisc(485, 462, 'white', winner === 'black' ? 120 : 170), 250);
+    this.bounce(addStone(this, 235, 452, 'black', winner === 'white' ? 120 : 170));
+    this.bounce(addStone(this, 485, 452, 'white', winner === 'black' ? 120 : 170), 250);
 
     drawRatioBar(this.add.graphics(), 60, 610, 600, 76, count.black / (count.black + count.white));
     addText(this, 85, 648, String(count.black), 54, SCORE_STYLES.black).setOrigin(0, 0.5);
@@ -474,17 +463,13 @@ export class ReversiScene extends Phaser.Scene {
     drawSpeaker(icon, isMuted());
   }
 
-  private addDisc(x: number, y: number, stone: Stone, size: number): Disc {
-    return paintDisc(this.add.circle(x, y, size / 2), stone);
-  }
-
   /** 石の下にしく、盤と同じ緑の四角。暗い背景の上でも、黒い石がはっきり見える。 */
   private addTile(x: number, y: number, size: number) {
     return this.add.rectangle(x, y, size, size, BOARD_COLOR).setRounded(20);
   }
 
   /** 今の場所を真ん中にして、上下にはずませる。 */
-  private bounce(target: Disc, delay = 0) {
+  private bounce(target: Image, delay = 0) {
     const y = { from: target.y + 7, to: target.y - 7 };
     this.tweens.add({ targets: target, y, duration: 420, delay, ease: 'Sine.Out', yoyo: true, repeat: -1 });
   }
@@ -511,10 +496,6 @@ export class ReversiScene extends Phaser.Scene {
       });
     });
   }
-}
-
-function paintDisc(disc: Disc, stone: Stone) {
-  return disc.setFillStyle(STONE_COLORS[stone]).setStrokeStyle(3, STONE_EDGE_COLORS[stone]);
 }
 
 function cellCenter(index: number) {

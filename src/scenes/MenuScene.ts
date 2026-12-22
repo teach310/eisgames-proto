@@ -94,8 +94,7 @@ export class MenuScene extends Phaser.Scene {
     frame
       .fillStyle(0xfffaf0)
       .fillRoundedRect(left + CARD_EDGE, top + CARD_EDGE, PICTURE_WIDTH, CARD_HEIGHT - CARD_EDGE * 2, 32);
-    const picture = this.add.graphics({ x: left + CARD_EDGE, y: top + CARD_EDGE });
-    game.drawPicture(picture);
+    const picture = this.add.container(left + CARD_EDGE, top + CARD_EDGE, game.createPicture(this));
     // 絵の上の角を、縁の色で丸く隠す。
     const corners = this.add.graphics();
     corners.fillStyle(edge);

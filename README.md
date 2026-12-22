@@ -45,6 +45,7 @@ src/menuBackground.ts       選ぶ画面の後ろを流れる図形
 src/scenes/ReversiScene.ts  リバーシの画面と、番の進み方
 src/reversi/rules.ts        リバーシのルール（盤の大きさもここ）
 src/reversi/cpu.ts          コンピューターの手の選び方
+src/reversi/stone.ts        石の絵と、ひっくり返る動き
 src/reversi/picture.ts      選ぶ画面のボタンに出す絵
 src/reversi/*.test.ts       自動テスト
 ```
@@ -72,22 +73,24 @@ src/reversi/*.test.ts       自動テスト
    }
    ```
 
-2. 選ぶ画面のボタンに出す絵を描く関数を作る。左上が (0, 0) で、大きさは 500 x 400（`src/common.ts` の `PICTURE_WIDTH` と `PICTURE_HEIGHT`）。縁と名前は自動で付く。
+2. 選ぶ画面のボタンに出す絵を作る関数を用意する。左上が (0, 0) で、大きさは 500 x 400（`src/common.ts` の `PICTURE_WIDTH` と `PICTURE_HEIGHT`）。縁と名前は自動で付く。
 
    ```ts
    import type Phaser from 'phaser';
    import { PICTURE_HEIGHT, PICTURE_WIDTH } from '../common';
 
-   export function drawMyPicture(g: Phaser.GameObjects.Graphics) {
+   export function createMyPicture(scene: Phaser.Scene) {
+     const g = scene.add.graphics();
      g.fillStyle(0x4dabf7).fillRect(0, 0, PICTURE_WIDTH, PICTURE_HEIGHT);
      g.fillStyle(0xffe066).fillCircle(250, 200, 120);
+     return [g]; // 画像や文字を足すときは、ここに並べる
    }
    ```
 
 3. `src/games.ts` でシーンと絵の関数を import し、一覧に 1 行足す。
 
    ```ts
-   { key: MyScene.KEY, title: 'あたらしい', drawPicture: drawMyPicture, scene: MyScene },
+   { key: MyScene.KEY, title: 'あたらしい', createPicture: createMyPicture, scene: MyScene },
    ```
 
 選ぶ画面のボタンと Phaser への登録は、この一覧から作られます。ボタンの大きさと並べ方は、本数に合わせて自動で決まります。名前は 5 文字くらいまでがきれいに収まります。
