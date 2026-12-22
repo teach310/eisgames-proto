@@ -3,6 +3,8 @@ import { addCardButton, CARD_DEPTH, CARD_EDGE, type CardColors } from '../cardBu
 import { addText, GAME_WIDTH, MENU_KEY, PICTURE_HEIGHT, PICTURE_WIDTH, prefersReducedMotion } from '../common';
 import { type GameEntry, games } from '../games';
 import { showMenuBackground } from '../menuBackground';
+import { playMusic, prepareMusic } from '../music/music';
+import { playTone, unlockSound } from '../sound';
 
 const CENTER_X = GAME_WIDTH / 2;
 
@@ -23,23 +25,92 @@ const CARD_HEIGHT = PICTURE_HEIGHT + 130 + CARD_EDGE * 2;
 const CARD_AREA = { x: 40, y: 400, width: GAME_WIDTH - 80, height: 820 };
 const CARD_GAP = 36;
 
-/** ゲームを選ぶ画面。games.ts の一覧を、絵のボタンにして並べる。 */
+/** 「はじめる」を押したあと、続けて押した指がゲームを選ばないように待つ時間（ミリ秒） */
+const UNLOCK_WAIT = 900;
+
+/**
+ * ゲームを選ぶ画面。games.ts の一覧を、絵のボタンにして並べる。
+ * ブラウザの決まりで、画面に触れるまで音を出せない。そこで、ページを開いたときだけ
+ * 先に「はじめる」のボタンを出し、押されてから曲を鳴らしてゲームを並べる。
+ */
 export class MenuScene extends Phaser.Scene {
+  /** 「はじめる」を押したかどうか。ゲームから戻ったときは、もう聞かない。 */
+  private hasBegun = false;
+
   constructor() {
     super(MENU_KEY);
   }
 
   create() {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, showMenuBackground());
-
     this.addTitle();
-    addText(this, CENTER_X, 330, 'おして あそぼう！', 44, { fontStyle: 'bold', color: '#17405e' }).setOrigin(0.5);
+    if (this.hasBegun) {
+      this.showGames(0, { isPressed: false });
+    } else {
+      prepareMusic(this);
+      this.showStartButton();
+    }
+  }
+
+  /** 大きな「はじめる」ボタンを出す。ボタンの外や、ゲームの画面の外側を押しても始まる。 */
+  private showStartButton() {
+    const triangle = this.add.graphics();
+    triangle.fillStyle(0xf76707).lineStyle(16, 0xf76707);
+    const points = [[-250, -52], [-250, 52], [-164, 0]].map(([x, y]) => new Phaser.Math.Vector2(x, y));
+    triangle.fillPoints(points, true).strokePoints(points, true, true);
+    const label = addText(this, 58, 0, 'はじめる', 98, { fontStyle: 'bold', color: '#3b2a1a' }).setOrigin(0.5);
+    const button = addCardButton(this, {
+      width: 640,
+      height: 290,
+      colors: CARD_COLORS[0],
+      content: [triangle, label],
+      // 押したことは、ページ全体で受け取る。
+      lock: { isPressed: true },
+      onPress: () => {},
+    }).setPosition(CENTER_X, 740);
+    if (!prefersReducedMotion()) {
+      this.tweens.add({ targets: button, scale: 1.05, duration: 700, ease: 'Sine.InOut', yoyo: true, repeat: -1 });
+    }
+
+    const press = () => {
+      this.tweens.killTweensOf(button);
+      button.setScale(0.94);
+    };
+    const begin = () => {
+      document.removeEventListener('pointerdown', press);
+      document.removeEventListener('pointerup', begin);
+      document.removeEventListener('keydown', begin);
+      this.hasBegun = true;
+      unlockSound(this, () => {
+        playTone(this, 660);
+        playTone(this, 880, 0.2, 0.09);
+      });
+      this.tweens.killTweensOf(button);
+      this.tweens.add({ targets: button, scale: 0.7, alpha: 0, duration: 220, ease: 'Sine.In', onComplete: () => button.destroy() });
+
+      const lock = { isPressed: true };
+      this.showGames(200, lock);
+      let timer = this.time.delayedCall(UNLOCK_WAIT, () => (lock.isPressed = false));
+      this.input.on(Phaser.Input.Events.POINTER_DOWN, () => {
+        if (!lock.isPressed || timer.getProgress() === 1) return;
+        timer.remove();
+        timer = this.time.delayedCall(UNLOCK_WAIT, () => (lock.isPressed = false));
+      });
+    };
+    document.addEventListener('pointerdown', press);
+    document.addEventListener('pointerup', begin);
+    document.addEventListener('keydown', begin);
+  }
+
+  private showGames(delay: number, lock: { isPressed: boolean }) {
+    playMusic(this, 'menu');
+    const guide = addText(this, CENTER_X, 330, 'おして あそぼう！', 44, { fontStyle: 'bold', color: '#17405e' }).setOrigin(0.5);
+    if (delay > 0) this.popIn(guide, 1, delay);
 
     const { positions, scale } = layOutCards(games.length);
-    const lock = { isPressed: false };
     games.forEach((game, index) => {
       const card = this.addCard(game, index, lock).setPosition(positions[index].x, positions[index].y);
-      this.popIn(card, scale, 350 + index * 100);
+      this.popIn(card, scale, delay === 0 ? 350 + index * 100 : delay + index * 100);
     });
   }
 

@@ -1,22 +1,12 @@
 import Phaser from 'phaser';
 
 // 効果音。音のファイルは使わず、短い音をその場で作って鳴らす。
-// 音を消したかどうかは、ここで 1 つだけ覚え、どのゲームにも同じように効かせる。
-
-const MUTE_STORAGE_KEY = 'eisgames.mute';
-
-let muted = loadMute();
-
-export function isMuted() {
-  return muted;
-}
 
 /** 音を 1 つ鳴らす。frequency は高さ（Hz）、delay は鳴らすまでの秒数。 */
 export function playTone(scene: Phaser.Scene, frequency: number, seconds = 0.15, delay = 0) {
-  if (muted) return;
   const { sound } = scene;
   // 音を使えないブラウザでは何もしない。最初に画面を押すまでも、ブラウザの決まりで音は出ない。
-  if (!(sound instanceof Phaser.Sound.WebAudioSoundManager) || sound.locked) return;
+  if (!(sound instanceof Phaser.Sound.WebAudioSoundManager) || sound.context.state !== 'running') return;
 
   const { context } = sound;
   const start = context.currentTime + delay;
@@ -33,20 +23,8 @@ export function playTone(scene: Phaser.Scene, frequency: number, seconds = 0.15,
   oscillator.stop(start + seconds);
 }
 
-export function toggleMute() {
-  muted = !muted;
-  try {
-    localStorage.setItem(MUTE_STORAGE_KEY, muted ? '1' : '0');
-  } catch {
-    // 保存できなくても、今回の切り替えは効く。
-  }
-}
-
-/** 前に遊んだときに、音を消していたかどうか。 */
-function loadMute(): boolean {
-  try {
-    return localStorage.getItem(MUTE_STORAGE_KEY) === '1';
-  } catch {
-    return false;
-  }
+/** 音を出せるようにする。画面を押した操作の中で呼ぶ。出せるようになったら onReady を呼ぶ。 */
+export function unlockSound({ sound }: Phaser.Scene, onReady: () => void) {
+  if (!(sound instanceof Phaser.Sound.WebAudioSoundManager)) return;
+  sound.context.resume().then(onReady, () => {});
 }
