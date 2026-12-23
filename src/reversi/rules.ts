@@ -1,6 +1,6 @@
 // リバーシのルール。画面のことは何も知らない、計算だけの関数を置く。
 
-/** 石の種類。黒が遊ぶ人で先手、白がコンピューター。 */
+/** 石の種類。黒が先手 */
 export type Stone = 'black' | 'white';
 
 export interface Board {

@@ -1,7 +1,8 @@
 import type Phaser from 'phaser';
 import { canvasTexture } from '../canvasTexture';
+import type { Stone } from './rules';
 
-// 対戦相手のどうぶつの顔と、王冠と、指さしの手。どれも 200 x 200 の枠の中に、真ん中を (0, 0) として描く。
+// 対戦相手のどうぶつの顔と、二人で遊ぶときの子どもと、王冠と、指さしの手。どれも 200 x 200 の枠の中に、真ん中を (0, 0) として描く。
 
 export type Animal = 'chick' | 'dog' | 'lion';
 
@@ -12,6 +13,11 @@ const INK = '#3b2412';
 
 export function addAnimal(scene: Phaser.Scene, x: number, y: number, animal: Animal, size: number) {
   return addDrawing(scene, x, y, animal, size, { chick: paintChick, dog: paintDog, lion: paintLion }[animal]);
+}
+
+/** 石を持って笑っている子ども。二人で遊ぶときの、その石を打つ人 */
+export function addKid(scene: Phaser.Scene, x: number, y: number, stone: Stone, size: number) {
+  return addDrawing(scene, x, y, `kid-${stone}`, size, (ctx) => paintKid(ctx, stone));
 }
 
 /** 王冠。won が false なら、まだもらっていない、からっぽの形だけ。 */
@@ -129,6 +135,73 @@ function paintLion(ctx: CanvasRenderingContext2D) {
   }
   curve(ctx, INK, 5, [-28, 34, 0, 42, 28, 34]);
   oval(ctx, 0, 17, 15, 10, INK);
+}
+
+/** はっぴを着た子どもが、胸の前で大きな石を持っている。黒と白で、髪の形とはっぴの色を変える。 */
+function paintKid(ctx: CanvasRenderingContext2D, stone: Stone) {
+  const isBlack = stone === 'black';
+  const hair = isBlack ? '#3b2412' : '#7a4320';
+  const coat = isBlack ? '#2f8f83' : '#ee8a2c';
+  const coatEdge = isBlack ? '#1c5f57' : '#a9560f';
+  const skin = '#ffd9b3';
+  const skinEdge = '#c98a55';
+
+  // うしろの髪
+  if (isBlack) oval(ctx, 0, -40, 57, 53, hair);
+  else {
+    ctx.beginPath();
+    ctx.roundRect(-61, -94, 122, 106, [58, 58, 24, 24]);
+    ctx.fillStyle = hair;
+    ctx.fill();
+  }
+  // はっぴ
+  ctx.beginPath();
+  ctx.roundRect(-58, 14, 116, 82, [34, 34, 12, 12]);
+  ctx.fillStyle = coat;
+  ctx.fill();
+  ctx.strokeStyle = coatEdge;
+  ctx.lineWidth = 6;
+  ctx.stroke();
+  // 顔
+  for (const side of [-1, 1]) if (isBlack) oval(ctx, side * 52, -30, 10, 12, skinEdge);
+  oval(ctx, 0, -30, 51, 47, skinEdge);
+  oval(ctx, 0, -31, 47, 43, skin);
+  // 前髪
+  ctx.save();
+  ctx.beginPath();
+  ctx.ellipse(0, -31, 51, 47, 0, 0, Math.PI * 2);
+  ctx.clip();
+  ctx.fillStyle = hair;
+  ctx.beginPath();
+  ctx.moveTo(-60, -90);
+  ctx.lineTo(60, -90);
+  if (isBlack) for (const [x, y] of [[54, -44], [34, -58], [20, -46], [2, -60], [-14, -46], [-32, -58], [-54, -44]]) ctx.lineTo(x, y);
+  else {
+    ctx.lineTo(60, -50);
+    ctx.quadraticCurveTo(0, -56, -60, -50);
+  }
+  ctx.fill();
+  ctx.restore();
+  if (isBlack) curve(ctx, hair, 10, [0, -88, 4, -96, 14, -95]);
+  oval(ctx, -32, -14, 9, 6, '#ffab8a');
+  oval(ctx, 32, -14, 9, 6, '#ffab8a');
+  eyes(ctx, 19, -29, 7);
+  // 開いた口で笑う
+  ctx.beginPath();
+  ctx.moveTo(-14, -13);
+  ctx.quadraticCurveTo(0, -9, 14, -13);
+  ctx.quadraticCurveTo(10, 5, 0, 5);
+  ctx.quadraticCurveTo(-10, 5, -14, -13);
+  ctx.fillStyle = '#b8323a';
+  ctx.fill();
+  // 石と、両わきの手
+  oval(ctx, 0, 57, 40, 39, isBlack ? '#d9d6cc' : '#141414');
+  oval(ctx, 0, 53, 40, 38, isBlack ? '#1c1d20' : '#ffffff');
+  if (isBlack) oval(ctx, -13, 39, 15, 10, '#4a4c50', -0.5);
+  for (const side of [-1, 1]) {
+    oval(ctx, side * 41, 62, 14, 16, skinEdge);
+    oval(ctx, side * 41, 62, 10, 12, skin);
+  }
 }
 
 function paintCrown(ctx: CanvasRenderingContext2D, won: boolean) {

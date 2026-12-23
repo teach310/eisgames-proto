@@ -20,12 +20,13 @@ interface PlateColors {
   text: string;
 }
 
-/** 木札の色。朱、藍、抹茶、山吹、木のまま */
+/** 木札の色。朱、藍、抹茶、山吹、藤、木のまま */
 export const PLATES = {
   red: { face: 0xd24a30, side: 0x8f2a17, line: 0xf6cf7a, text: '#ffffff' },
   blue: { face: 0x2f659c, side: 0x1b3f66, line: 0xf6cf7a, text: '#ffffff' },
   green: { face: 0x5c8a35, side: 0x3a5c1e, line: 0xf6e3a0, text: '#ffffff' },
   yellow: { face: 0xf2b632, side: 0xa97410, line: 0xfff0b8, text: INK },
+  purple: { face: 0x8560ad, side: 0x523873, line: 0xf6cf7a, text: '#ffffff' },
   wood: { face: 0xe9bd7c, side: 0xa8743a, line: 0xc58f4c, text: INK },
 } satisfies Record<string, PlateColors>;
 

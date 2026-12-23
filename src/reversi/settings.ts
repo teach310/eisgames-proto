@@ -7,7 +7,7 @@ export const STONES: readonly Stone[] = ['black', 'white'];
 
 /** 遊ぶ盤の大きさ（1 辺のマスの数） */
 export const boardSize = createSetting('eisgames.reversi.boardSize', BOARD_SIZES, 6);
-/** 遊ぶ人の石の色 */
+/** コンピューターと遊ぶときの、遊ぶ人の石の色。二人のときは両方の色を打つので使わない。 */
 export const playerStone = createSetting('eisgames.reversi.playerStone', STONES, 'black');
 
 export interface Setting<T> {

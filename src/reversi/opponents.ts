@@ -12,11 +12,11 @@ export interface Opponent {
   plate: keyof typeof PLATES;
 }
 
-/** 対戦相手。弱い順に並べる。 */
+/** コンピューターの対戦相手。弱い順に並べる。 */
 export const OPPONENTS: Opponent[] = [
-  { level: 'weak', name: 'ひよこ', animal: 'chick', size: 120, plate: 'yellow' },
-  { level: 'normal', name: 'いぬ', animal: 'dog', size: 165, plate: 'blue' },
-  { level: 'strong', name: 'らいおん', animal: 'lion', size: 192, plate: 'red' },
+  { level: 'weak', name: 'ひよこ', animal: 'chick', size: 90, plate: 'yellow' },
+  { level: 'normal', name: 'いぬ', animal: 'dog', size: 120, plate: 'blue' },
+  { level: 'strong', name: 'らいおん', animal: 'lion', size: 138, plate: 'red' },
 ];
 
 /** おすすめの相手。まだ勝っていない中で一番弱い相手。全部に勝ったら、一番強い相手。 */

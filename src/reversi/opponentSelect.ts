@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 import { addText, GAME_WIDTH, prefersReducedMotion } from '../common';
 import { playTone } from '../sound';
-import { addAnimal, addCrown, addPointingHand } from './animals';
+import { addAnimal, addCrown, addKid, addPointingHand } from './animals';
 import type { Level } from './cpu';
 import { addOutlinedText, addPlateButton, INK, PLATE_DEPTH, platePoints, PLATES, VERMILION } from './japaneseStyle';
 import { type Opponent, OPPONENTS, recommendOpponent } from './opponents';
@@ -9,15 +9,17 @@ import { addSettingSelects } from './settingSelect';
 
 const CENTER_X = GAME_WIDTH / 2;
 const CARD_WIDTH = 640;
-const CARD_HEIGHT = 240;
-const FIRST_CARD_Y = 540;
-const CARD_STEP = 279;
+const CARD_HEIGHT = 176;
+const FIRST_CARD_Y = 482;
+const CARD_STEP = 215;
+/** 「ふたりで」の札。コンピューターの相手とは別のものなので、少し離して一番下に置く。 */
+const PAIR_CARD_Y = 1140;
 
-/** 相手を選ぶ画面を並べる。押された相手を onChoose に渡す。 */
-export function addOpponentSelect(scene: Phaser.Scene, beaten: ReadonlySet<Level>, onChoose: (opponent: Opponent) => void) {
-  addOutlinedText(scene, CENTER_X, 160, 'だれと あそぶ？', 74, VERMILION);
+/** 相手を選ぶ画面を並べる。押された相手を onChoose に渡す。「ふたりで」なら null を渡す。 */
+export function addOpponentSelect(scene: Phaser.Scene, beaten: ReadonlySet<Level>, onChoose: (opponent: Opponent | null) => void) {
+  addOutlinedText(scene, CENTER_X, 154, 'だれと あそぶ？', 74, VERMILION);
   addCrownRow(scene, beaten);
-  addSettingSelects(scene, 300);
+  addSettingSelects(scene, 284);
 
   const recommended = recommendOpponent(beaten);
   OPPONENTS.forEach((opponent, index) => {
@@ -31,33 +33,44 @@ export function addOpponentSelect(scene: Phaser.Scene, beaten: ReadonlySet<Level
     ];
     // 勝った相手には、左上に王冠の印を付ける。
     if (beaten.has(opponent.level)) {
-      content.push(addCrown(scene, -CARD_WIDTH / 2 + 42, -CARD_HEIGHT / 2 + 32, 108).setAngle(-14));
+      content.push(addCrown(scene, -CARD_WIDTH / 2 + 42, -CARD_HEIGHT / 2 + 26, 88).setAngle(-14));
     }
     if (isRecommended) {
-      const hand = addPointingHand(scene, 242, 4, 96);
+      const hand = addPointingHand(scene, 242, 4, 92);
       content.push(hand);
       if (!prefersReducedMotion()) {
         scene.tweens.add({ targets: hand, x: 229, duration: 550, ease: 'Sine.InOut', yoyo: true, repeat: -1 });
       }
     }
-    const card = addPlateButton(scene, {
-      x: CENTER_X,
-      y,
-      width: CARD_WIDTH,
-      height: CARD_HEIGHT,
-      colors: PLATES[opponent.plate],
-      content,
-      onClick: () => {
-        playTone(scene, 660);
-        playTone(scene, 880, 0.2, 0.09);
-        onChoose(opponent);
-      },
-    });
+    const card = addCard(scene, y, opponent.plate, content, () => onChoose(opponent));
 
     // おすすめの 1 枚だけが、ゆっくり大きくなったり戻ったりする。
     if (halo && !prefersReducedMotion()) {
       scene.tweens.add({ targets: [card, halo], scale: 1.025, duration: 800, ease: 'Sine.InOut', yoyo: true, repeat: -1 });
     }
+  });
+
+  const pair = [
+    addKid(scene, -232, 0, 'black', 132),
+    addKid(scene, -112, 0, 'white', 132),
+    addText(scene, 104, 0, 'ふたりで', 57, { fontStyle: 'bold', color: INK }).setOrigin(0.5),
+  ];
+  addCard(scene, PAIR_CARD_Y, 'purple', pair, () => onChoose(null));
+}
+
+function addCard(scene: Phaser.Scene, y: number, plate: keyof typeof PLATES, content: Phaser.GameObjects.GameObject[], onChoose: () => void) {
+  return addPlateButton(scene, {
+    x: CENTER_X,
+    y,
+    width: CARD_WIDTH,
+    height: CARD_HEIGHT,
+    colors: PLATES[plate],
+    content,
+    onClick: () => {
+      playTone(scene, 660);
+      playTone(scene, 880, 0.2, 0.09);
+      onChoose();
+    },
   });
 }
 
