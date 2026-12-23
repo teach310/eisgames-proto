@@ -1,0 +1,16 @@
+<!-- ホーム画面に置くアイコンの元の絵。タイトル画面の図形（src/titleShapes.ts）と同じ色。
+     空色は、外側まで広めにぬってある（端が切られるアイコンは、広い範囲を書き出すため）。書き出しは make.sh -->
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <rect x="-128" y="-128" width="768" height="768" fill="#8ed8f5"/>
+  <g stroke="#ffffff" stroke-width="22" stroke-linejoin="round" paint-order="stroke">
+    <path d="M150 62 252 236 48 236Z" fill="#ff6b6b" stroke="#ffffff" stroke-width="44"/>
+    <path d="M150 62 252 236 48 236Z" fill="#ff6b6b" stroke="#ff6b6b" stroke-width="12"/>
+    <rect x="272" y="74" width="158" height="158" rx="34" fill="#51cf66" transform="rotate(12 351 153)" stroke-width="36"/>
+    <circle cx="256" cy="314" r="142" fill="#ffd43b" stroke-width="40"/>
+  </g>
+  <g fill="#3b2a1a">
+    <ellipse cx="206" cy="292" rx="17" ry="24"/>
+    <ellipse cx="306" cy="292" rx="17" ry="24"/>
+  </g>
+  <path d="M198 348Q256 412 314 348" fill="none" stroke="#3b2a1a" stroke-width="20" stroke-linecap="round"/>
+</svg>

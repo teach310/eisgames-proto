@@ -4,8 +4,12 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>ミニゲーム</title>
-    <!-- アイコンは使わないので、空を指定して favicon.ico の 404 を防ぐ -->
-    <link rel="icon" href="data:," />
+    <link rel="icon" type="image/png" href="./favicon.png" />
+    <!-- ここから、ホーム画面に置いたときのもの。
+         viewport-fit=cover は付けない。付けなければ、切り欠きや下の横棒を避けた範囲に、端末がページを収めてくれる -->
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-title" content="ミニゲーム" />
     <style>
       html,
       body,
@@ -22,6 +26,12 @@
         touch-action: none;
         user-select: none;
         -webkit-user-select: none;
+      }
+      /* ホーム画面から開いたとき、盤の外を下に引っぱっても、ページが読み込み直されないようにする */
+      @media (display-mode: standalone) {
+        html {
+          overscroll-behavior: none;
+        }
       }
 
       /* ここから、ゲームを選ぶ画面。src/menuBackground.ts が、出ている間だけ html に menu を付ける */

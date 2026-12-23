@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH } from './common';
 import { games } from './games';
+import { startPwa } from './pwa';
 import { MenuScene } from './scenes/MenuScene';
 
 // Phaser の本体。画面の大きさと、使うシーンをここで決める。
@@ -19,3 +20,6 @@ new Phaser.Game({
   // 先頭のシーンだけが自動で始まる。残りは scene.start(キー) で呼ばれるまで待つ。
   scene: [MenuScene, ...games.map((game) => game.scene)],
 });
+
+// html の menu は、タイトルとゲームを選ぶ画面が出ている間だけ付いている（src/menuBackground.ts）。
+startPwa(() => document.documentElement.classList.contains('menu'));
