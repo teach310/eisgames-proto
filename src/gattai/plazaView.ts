@@ -172,9 +172,17 @@ export class PlazaView {
 
   // ---- 指 ----
 
+  /**
+   * 指の、広場での場所。
+   * pointer.worldX は、押した直後に Phaser の裏のシーンが、画面の倍率を掛けていない値に書き換えるので、毎コマは使えない。
+   */
+  private placeOf({ x, y }: Phaser.Input.Pointer) {
+    return this.scene.cameras.main.getWorldPoint(x, y);
+  }
+
   private press(pointer: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) {
     if (this.isBusy || this.restTime > 0 || over.length > 0 || this.options.round.isResting) return;
-    const { worldX: x, worldY: y } = pointer;
+    const { x, y } = this.placeOf(pointer);
     this.options.round.noteAction();
     this.clearHint();
     if (this.holds.some((hold) => hold.pointer === pointer)) return;
@@ -283,8 +291,7 @@ export class PlazaView {
         this.release(pointer);
         continue;
       }
-      const x = pointer.worldX;
-      const y = pointer.worldY;
+      const { x, y } = this.placeOf(pointer);
       if (!hold.isDragging) {
         if (Math.hypot(x - hold.startX, y - hold.startY) < DRAG_DISTANCE) continue;
         hold.isDragging = true;
