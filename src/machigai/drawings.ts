@@ -6,16 +6,16 @@ import type { Place } from './layout';
 import { ART_HEIGHT, ART_WIDTH, type Picture, type Spot } from './pictures/picture';
 import { HINT_RADIUS } from './round';
 
-// 遊ぶ画面で絵の上に重ねるものと、絵そのものを、Phaser の部品にする。
+// 遊ぶ画面で絵の上に重ねるものと、止まった絵を、Phaser の部品にする。動く絵は livingPictures.ts にある。
 
 /** 2 枚の絵と、カードの絵。大きいので、画面を作り直すたびに片付ける。 */
-const ART_PREFIX = 'machigai-art-';
+export const ART_PREFIX = 'machigai-art-';
 
 export function clearArts(scene: Phaser.Scene) {
   for (const key of scene.textures.getTextureKeys()) if (key.startsWith(ART_PREFIX)) scene.textures.remove(key);
 }
 
-/** 絵を、place いっぱいに置く。縦横の割合が違うときは、真ん中を切り出す。 */
+/** 止まった絵を、place いっぱいに置く。縦横の割合が違うときは、真ん中を切り出す。 */
 export function addArt(
   scene: Phaser.Scene,
   { x, y, width, height }: Place,

@@ -1,4 +1,4 @@
-import { at, box, type Ctx, draw, face, INK, line, oval, round, star } from './brush';
+import { at, box, type Ctx, draw, face, INK, line, oval, round, star, trace } from './brush';
 
 // ボタンや印に使う小さな絵。どれも真ん中が (0, 0) で、100 x 100 の枠に収まる。
 
@@ -26,19 +26,21 @@ export function paintLensFriend(ctx: Ctx) {
 
 /** 全部見つけた絵に付ける、はなまる */
 export function paintFlowerMark(ctx: Ctx) {
-  const petals = new Path2D();
-  for (let i = 0; i <= 80; i++) {
-    const turn = (i / 80) * Math.PI * 2;
-    const radius = 38 + 7 * Math.cos(turn * 8);
-    petals.lineTo(radius * Math.cos(turn), radius * Math.sin(turn));
-  }
-  petals.closePath();
-  const spiral = new Path2D();
-  for (let i = 0; i <= 70; i++) {
-    const turn = (i / 70) * Math.PI * 4.4;
-    const radius = 4 + (i / 70) * 20;
-    spiral.lineTo(radius * Math.cos(turn), radius * Math.sin(turn));
-  }
+  const petals = trace('はなまるの花びら', (path) => {
+    for (let i = 0; i <= 80; i++) {
+      const turn = (i / 80) * Math.PI * 2;
+      const radius = 38 + 7 * Math.cos(turn * 8);
+      path.lineTo(radius * Math.cos(turn), radius * Math.sin(turn));
+    }
+    path.closePath();
+  });
+  const spiral = trace('はなまるのうずまき', (path) => {
+    for (let i = 0; i <= 70; i++) {
+      const turn = (i / 70) * Math.PI * 4.4;
+      const radius = 4 + (i / 70) * 20;
+      path.lineTo(radius * Math.cos(turn), radius * Math.sin(turn));
+    }
+  });
   line(ctx, petals, '#ffffff', 15);
   draw(ctx, petals, '#fff3b8');
   line(ctx, petals, RING_COLOR, 7);

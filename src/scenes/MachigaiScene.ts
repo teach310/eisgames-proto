@@ -4,11 +4,14 @@ import { addText, GAME_HEIGHT, GAME_WIDTH, MENU_KEY, prefersReducedMotion } from
 import { drawnTexture } from '../drawnTexture';
 import { showMachigaiBackground } from '../machigai/background';
 import type { Ctx } from '../machigai/brush';
-import { addArt, addGlow, addRing, clearArts, toStage } from '../machigai/drawings';
+import { addArt, addGlow, addRing, ART_PREFIX, clearArts, toStage } from '../machigai/drawings';
 import { centerOf } from '../machigai/hitArea';
 import { paintDoor, paintFlowerMark, paintLens, paintLensFriend } from '../machigai/icons';
 import { layOutPlay, layOutResult, layOutSelect, type Place, type PlayLayout, type Size, stageSize } from '../machigai/layout';
 import { changeSceneBehindLens } from '../machigai/lensCurtain';
+import { measureLayers } from '../machigai/layering';
+import { addLivingPair, canLive } from '../machigai/livingPictures';
+import { JOY_TIME, LOOP, type Now } from '../machigai/motion';
 import { PICTURES } from '../machigai/pictures';
 import { ART_WIDTH, type Picture, type PictureId, type Spot } from '../machigai/pictures/picture';
 import { loadFinished, recordFinished } from '../machigai/progress';
@@ -65,12 +68,18 @@ export class MachigaiScene extends Phaser.Scene {
   private readonly previous = new Map<PictureId, string[]>();
   private inputTimer = 0;
   private waitedAt = 0;
+  /** 絵の動きの時計（ミリ秒）。遊びの途中で並べ直しても、続きから動く。 */
+  private motionTime = 0;
+  /** まちがいごとの、見つけたときの motionTime */
+  private readonly foundTimes = new Map<string, number>();
 
   // ここから下は、今の画面に並べたもの。並べ直すたびに入れ替わる。
   private layout!: PlayLayout;
   private rings = new Map<Spot, Phaser.GameObjects.Graphics[]>();
   private hintParts: Phaser.GameObjects.GameObject[] = [];
   private marks: Phaser.GameObjects.Image[] = [];
+  /** 2 枚の絵を、その時刻の形にする。動く絵が出ていなければ null */
+  private poseArts: ((now: Now) => void) | null = null;
   /** 「やめる」の確認で、押した時刻を覚えるもの */
   private notePress = () => {};
 
@@ -115,15 +124,31 @@ export class MachigaiScene extends Phaser.Scene {
     if (this.fitStage()) this.drawView();
   }
 
-  /** 見つからないまま時間がたったら、まちがいの近くを光らせる。 */
+  /** 絵を動かす。見つからないまま時間がたったら、まちがいの近くを光らせる。 */
   update() {
     const now = performance.now();
     // 画面から離れていた間は、数えない。
     const elapsed = Math.min(now - this.waitedAt, 1000);
     this.waitedAt = now;
+    if (this.poseArts && !this.isAsking && !document.hidden) {
+      // コマが抜けても、動きが大きく飛ばないようにする。
+      this.motionTime += Math.min(elapsed, 100);
+      this.poseArts(this.motionNow());
+    }
     if (this.view !== 'play' || this.isAsking || this.round.isDone) return;
     const place = this.round.wait(elapsed);
     if (place && !this.round.hint) this.glow(place);
+  }
+
+  private motionNow(): Now {
+    return {
+      turn: (this.motionTime % LOOP) / LOOP,
+      joy: (id) => {
+        const foundAt = this.foundTimes.get(id);
+        const progress = foundAt === undefined ? 1 : (this.motionTime - foundAt) / JOY_TIME;
+        return progress < 1 ? progress : null;
+      },
+    };
   }
 
   // ---- 画面の入れ替え ----
@@ -149,6 +174,7 @@ export class MachigaiScene extends Phaser.Scene {
     this.cameras.main.setAlpha(1);
     this.rings.clear();
     this.hintParts = [];
+    this.poseArts = null;
     if (this.view === 'select') this.drawSelect();
     else if (this.view === 'play') this.drawPlay();
     else this.drawResult();
@@ -162,6 +188,8 @@ export class MachigaiScene extends Phaser.Scene {
     this.round = new Round(picture, this.previous.get(picture.id));
     this.previous.set(picture.id, this.round.spots.map(({ id }) => id));
     this.waitedAt = performance.now();
+    this.motionTime = 0;
+    this.foundTimes.clear();
     this.show('play');
   }
 
@@ -178,6 +206,8 @@ export class MachigaiScene extends Phaser.Scene {
       if (prefersReducedMotion()) return;
       const scale = card.scale;
       this.tweens.add({ targets: card.setScale(scale * 0.8), scale, duration: 340, delay: i * 90, ease: 'Back.Out' });
+      // 選んでから待たせないように、出てくる動きが終わったら、部品の範囲を 1 枚ずつ先に調べておく。
+      if (canLive(this)) this.time.delayedCall(700 + i * 200, () => measureLayers(picture, () => false));
     });
   }
 
@@ -235,9 +265,10 @@ export class MachigaiScene extends Phaser.Scene {
       this.askHint();
     });
     this.drawMarks(marks);
-    this.addPair(pictures).forEach((image, side) => {
-      image.setInteractive({ useHandCursor: true });
-      image.on(Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN, (pointer: Phaser.Input.Pointer) => this.pressPicture(side, pointer));
+    this.addPair(pictures);
+    pictures.forEach(({ x, y, width, height }, side) => {
+      const zone = this.add.zone(x, y, width, height).setInteractive({ useHandCursor: true });
+      zone.on(Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN, (pointer: Phaser.Input.Pointer) => this.pressPicture(side, pointer));
     });
     this.showHint();
     if (round.isDone) this.finishLater();
@@ -247,21 +278,30 @@ export class MachigaiScene extends Phaser.Scene {
   /** 白い縁の付いた 2 枚の絵と、見つけた印の丸を並べる。 */
   private addPair(places: readonly Place[]) {
     const { round } = this;
-    const images = places.map((place, side) => {
+    const { picture } = round;
+    for (const { x, y, width, height } of places) {
       const frame = this.add.graphics();
-      const [left, top] = [place.x - place.width / 2, place.y - place.height / 2];
-      frame.fillStyle(0x7a4a00, 0.25).fillRoundedRect(left - 7, top - 1, place.width + 14, place.height + 14, 24);
-      frame.fillStyle(0xffffff).fillRoundedRect(left - 7, top - 7, place.width + 14, place.height + 14, 24);
-      return addArt(this, place, {
-        picture: round.picture,
-        name: String(side),
+      const [left, top] = [x - width / 2, y - height / 2];
+      frame.fillStyle(0x7a4a00, 0.25).fillRoundedRect(left - 7, top - 1, width + 14, height + 14, 24);
+      frame.fillStyle(0xffffff).fillRoundedRect(left - 7, top - 7, width + 14, height + 14, 24);
+    }
+    if (canLive(this) && !prefersReducedMotion()) {
+      this.poseArts = addLivingPair(this, places, {
+        picture,
+        key: `${ART_PREFIX}${picture.id}-living`,
         resolution: this.zoom,
-        radius: 17,
-        isChanged: (id) => round.isChanged(id, side),
+        isChanged: (id, side) => round.isChanged(id, side),
       });
-    });
+      this.poseArts(this.motionNow());
+      // 動く絵は四角いままなので、縁を上から重ねて、角を丸く見せる。
+      const edge = this.add.graphics().lineStyle(7, 0xffffff);
+      for (const { x, y, width, height } of places) edge.strokeRoundedRect(x - width / 2 - 3.5, y - height / 2 - 3.5, width + 7, height + 7, 20.5);
+    } else {
+      places.forEach((place, side) =>
+        addArt(this, place, { picture, name: String(side), resolution: this.zoom, radius: 17, isChanged: (id) => round.isChanged(id, side) }),
+      );
+    }
     for (const spot of round.found) this.rings.set(spot, places.map((place) => addRing(this, place, spot, RED).g));
-    return images;
   }
 
   /** まちがいの数だけ、虫めがねの印を並べる。見つけた数だけ、色が付いている。 */
@@ -295,6 +335,7 @@ export class MachigaiScene extends Phaser.Scene {
     const { round, layout } = this;
     const isReduced = prefersReducedMotion();
     [784, 988, 1319].forEach((frequency, i) => playTone(this, frequency, 0.2, i * 0.08));
+    this.foundTimes.set(spot.id, this.motionTime);
     this.showHint();
     const rings = layout.pictures.map((place) => addRing(this, place, spot, RED));
     this.rings.set(spot, rings.map(({ g }) => g));
