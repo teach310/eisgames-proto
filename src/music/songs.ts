@@ -158,7 +158,65 @@ const search: Song = {
   ],
 };
 
-export const SONGS = { menu, room, search };
+/** がったいモンスターの曲。はねながら歩くような曲。旋律は低めにして、点を数える音のじゃまをしない。 */
+const plaza: Song = {
+  tempo: 116,
+  parts: [
+    {
+      instrument: 'marimba',
+      volume: 0.46,
+      score: `
+        D4 - G4 - - B4 G4 - | A4 - E4 - - - D4 E4 | G4 - B4 - - D5 B4 - | A4 - - - - - B4 A4
+        G4 - E4 - - G4 E4 - | D4 - G4 - - - A4 B4 | C5 - B4 - A4 - F#4 - | G4 - - - D4 - - -
+        B4 - D5 - - B4 D5 - | E5 - D5 - B4 - - - | A4 - C5 - - A4 C5 - | D5 - C5 - A4 - - -
+        B4 - D5 - - B4 D5 - | E5 - G4 - A4 - B4 - | C5 - - A4 F#4 - A4 - | G4 - - - - - - -
+        E4 - G4 - B4 - G4 E4 | D4 - G4 - B4 - - - | C4 - E4 - A4 - E4 C4 | D4 - F#4 - A4 - - -
+        G4 - - B4 D5 - B4 - | C5 - - E5 D5 - A4 - | B4 - G4 - A4 - F#4 - | G4 - D4 - G4 - - -`,
+    },
+    {
+      // 裏で「ぽっ」とはねる和音
+      instrument: 'marimba',
+      volume: 0.13,
+      score: `
+        - - B3+D4 - - - B3+D4 - | - - C4+E4 - - - C4+E4 - | - - B3+D4 - - - B3+D4 - | - - A3+D4 - - - A3+D4 -
+        - - G3+B3 - - - G3+B3 - | - - B3+D4 - - - B3+D4 - | - - C4+E4 - - - A3+C4 - | - - B3+D4 - - - B3+D4 -
+        - - B3+D4 - - - B3+D4 - | - - G3+B3 - - - G3+B3 - | - - C4+E4 - - - C4+E4 - | - - A3+D4 - - - F#3+C4 -
+        - - B3+D4 - - - B3+D4 - | - - G3+B3 - - - C4+E4 - | - - C4+E4 - - - A3+C4 - | - - B3+D4 - - - B3+D4 -
+        - - G3+B3 - - - G3+B3 - | - - B3+D4 - - - B3+D4 - | - - A3+C4 - - - A3+C4 - | - - A3+D4 - - - A3+D4 -
+        - - B3+D4 - - - B3+D4 - | - - C4+E4 - - - A3+D4 - | - - B3+D4 - - - A3+C4 - | - - B3+D4 - - - A3+C4 -`,
+    },
+    {
+      // 旋律が休むところの、小さな合いの手
+      instrument: 'bell',
+      volume: 0.1,
+      score: `
+        - - - - - - - - | - - - - G5 E5 - - | - - - - - - - - | - - D5 E5 G5 - - -
+        - - - - - - - - | - - - - B5 G5 - - | - - - - - - - - | - - G5 B5 D6 - - -
+        - - - - - - - - | - - - - - - B5 A5 | - - - - - - - - | - - - - - - A5 D6
+        - - - - - - - - | - - - - - - - - | - - - - - - - - | - - B5 A5 G5 - D5 -
+        - - - - - - - - | - - - - - D5 G5 B5 | - - - - - - - - | - - - - - D5 A5 D6
+        - - - - - - - - | - - - - - - - - | - - - - - - - - | - - - - - G5 D5 -`,
+    },
+    {
+      instrument: 'bass',
+      volume: 0.34,
+      score: `
+        G3 - - - D3 - - - | C3 - - - E3 - - - | G3 - - - D3 - - - | D3 - - - A3 - - -
+        E3 - - - B3 - - - | G3 - - - D3 - - - | C3 - - - D3 - - - | G3 - - - D3 - - -
+        G3 - - - D3 - - - | E3 - - - B3 - - - | A3 - - - E3 - - - | D3 - - - A3 - - -
+        G3 - - - D3 - - - | E3 - - - C3 - - - | A3 - - - D3 - - - | G3 - - - D3 - - -
+        E3 - - - B3 - - - | G3 - - - D3 - - - | A3 - - - E3 - - - | D3 - - - A3 - - -
+        G3 - - - D3 - - - | C3 - - - D3 - - - | E3 - - - D3 - - - | G3 - - - D3 - - -`,
+    },
+    {
+      instrument: 'wood',
+      volume: 0.06,
+      score: Array(12).fill('- - C7 - - - C7 G6 | - - C7 - G6 - C7 -').join('|'),
+    },
+  ],
+};
+
+export const SONGS = { menu, room, search, plaza };
 export type SongName = keyof typeof SONGS;
 
 const SEMITONES: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
@@ -179,10 +237,11 @@ export function readSong({ tempo, parts }: Song): { notes: Note[]; seconds: numb
   return { notes, seconds: length * step };
 }
 
-/** 「A4」のような名前を、高さ（Hz）にする。 */
+/** 「A4」や「F#4」のような名前を、高さ（Hz）にする。 */
 function toFrequency(name: string) {
-  const semitone = SEMITONES[name[0]];
-  const octave = Number(name.slice(1));
-  if (semitone === undefined || !Number.isInteger(octave)) throw new Error(`音の名前が読めない: ${name}`);
+  const isSharp = name[1] === '#';
+  const semitone = SEMITONES[name[0]] + (isSharp ? 1 : 0);
+  const octave = Number(name.slice(isSharp ? 2 : 1));
+  if (Number.isNaN(semitone) || !Number.isInteger(octave)) throw new Error(`音の名前が読めない: ${name}`);
   return 440 * 2 ** ((semitone - 9) / 12 + octave - 4);
 }

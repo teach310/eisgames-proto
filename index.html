@@ -207,6 +207,73 @@
         background: none;
       }
 
+      /* がったいモンスターの画面。src/gattai/background.ts が、出ている間だけ html に in-gattai を付ける */
+      html.in-gattai,
+      .in-gattai body {
+        background: #a9e2ff;
+      }
+      .in-gattai #game,
+      .in-gattai canvas {
+        position: relative;
+        background: transparent;
+      }
+      .gattai-land {
+        position: fixed;
+        inset: 0;
+        background-position: center bottom;
+        background-size: cover;
+      }
+      @media (orientation: landscape) {
+        .gattai-land {
+          background-position: center 38%;
+        }
+      }
+
+      /* メニューとがったいモンスターの間で、左右から 2 匹がくっつく切り替え。src/gattai/squishCurtain.ts が動かす */
+      .squish-curtain {
+        position: fixed;
+        inset: 0;
+        z-index: 1;
+        overflow: hidden;
+        touch-action: none;
+      }
+      .squish-curtain div {
+        position: absolute;
+        top: -60vh;
+        bottom: -60vh;
+        width: 62vw;
+        box-sizing: border-box;
+        border: clamp(5px, 1.4vmin, 12px) solid;
+        will-change: transform;
+      }
+      .squish-curtain .left {
+        left: -8vw;
+        border-radius: 0 30vw 30vw 0 / 0 110vh 110vh 0;
+        border-color: #a32b5e;
+        background: linear-gradient(90deg, #ff93bb 55%, #ffc9dd);
+        transform-origin: left;
+      }
+      .squish-curtain .right {
+        right: -8vw;
+        border-radius: 30vw 0 0 30vw / 110vh 0 0 110vh;
+        border-color: #17568f;
+        background: linear-gradient(270deg, #62bdf7 55%, #a9dfff);
+        transform-origin: right;
+      }
+      .squish-curtain canvas {
+        position: absolute;
+        top: 50%;
+        width: min(38vw, 60vh);
+        background: none;
+        translate: 0 -50%;
+      }
+      .squish-curtain .left canvas {
+        right: 11vw;
+      }
+      .squish-curtain .right canvas {
+        left: 3vw;
+      }
+
       /* 「やめる」の確認が出ている間の、ゲームの画面の外側の暗幕。src/reversi/quitDialog.ts が置く */
       .quit-shade {
         position: fixed;

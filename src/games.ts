@@ -1,9 +1,12 @@
 import type Phaser from 'phaser';
+import { createGattaiPicture } from './gattai/menuPicture';
+import { changeSceneBehindSquish } from './gattai/squishCurtain';
 import { changeSceneBehindLens } from './machigai/lensCurtain';
 import { createMachigaiPicture } from './machigai/menuPicture';
 import { changeSceneBehindFusuma } from './reversi/fusuma';
 import { createReversiPicture } from './reversi/picture';
 import { prepareReversiSlowly } from './reversi/prepare';
+import { GattaiScene } from './scenes/GattaiScene';
 import { MachigaiScene } from './scenes/MachigaiScene';
 import { ReversiScene } from './scenes/ReversiScene';
 
@@ -36,5 +39,12 @@ export const games: GameEntry[] = [
     createPicture: createMachigaiPicture,
     scene: MachigaiScene,
     enter: (menu) => void changeSceneBehindLens(menu, MachigaiScene.KEY, 'enter'),
+  },
+  {
+    key: GattaiScene.KEY,
+    title: 'がったいモンスター',
+    createPicture: createGattaiPicture,
+    scene: GattaiScene,
+    enter: (menu) => void changeSceneBehindSquish(menu, GattaiScene.KEY, 'enter'),
   },
 ];

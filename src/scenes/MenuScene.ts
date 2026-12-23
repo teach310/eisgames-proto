@@ -1,8 +1,9 @@
 import Phaser from 'phaser';
-import { addCardButton, CARD_DEPTH, CARD_EDGE, type CardColors } from '../cardButton';
+import { addCardButton, CARD_EDGE, type CardColors } from '../cardButton';
 import { addText, GAME_HEIGHT, GAME_WIDTH, MENU_KEY, PICTURE_HEIGHT, PICTURE_WIDTH, prefersReducedMotion } from '../common';
 import { type GameEntry, games } from '../games';
 import { showMenuBackground } from '../menuBackground';
+import { CARD_HEIGHT, CARD_WIDTH, layOutCards, menuWidth } from '../menuLayout';
 import { playMusic, prepareMusic } from '../music/music';
 import { playTone, unlockSound } from '../sound';
 import { showTitleShapes } from '../titleShapes';
@@ -33,12 +34,6 @@ const CARD_COLORS: CardColors[] = [
   { edge: 0x845ef7, side: 0x5030b0 },
   { edge: 0x20a090, side: 0x0b655a },
 ];
-const CARD_WIDTH = PICTURE_WIDTH + CARD_EDGE * 2;
-const CARD_HEIGHT = PICTURE_HEIGHT + 130 + CARD_EDGE * 2;
-
-/** ボタンを並べる範囲 */
-const CARD_AREA = { x: 40, y: 400, width: GAME_WIDTH - 80, height: 820 };
-const CARD_GAP = 36;
 
 /** 「はじめる」を押したあと、続けて押した指がゲームを選ばないように待つ時間（ミリ秒） */
 const UNLOCK_WAIT = 1200;
@@ -53,13 +48,23 @@ const UNLOCK_LIMIT = 3000;
 export class MenuScene extends Phaser.Scene {
   /** 「はじめる」を押したかどうか。ゲームから戻ったときは、もう聞かない。 */
   private hasBegun = false;
+  /** ゲームのボタン。画面の形が変わったら並べ直す。 */
+  private cards: Phaser.GameObjects.Container[] = [];
 
   constructor() {
     super(MENU_KEY);
   }
 
   create() {
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, showMenuBackground());
+    const hideBackground = showMenuBackground();
+    this.cards = [];
+    this.fitWidth();
+    this.scale.on(Phaser.Scale.Events.RESIZE, this.onResize, this);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.scale.off(Phaser.Scale.Events.RESIZE, this.onResize, this);
+      hideBackground();
+      this.scale.setGameSize(GAME_WIDTH, GAME_HEIGHT);
+    });
     const letters = this.addTitle();
     if (this.hasBegun) {
       letters.forEach((letter, i) => {
@@ -71,6 +76,25 @@ export class MenuScene extends Phaser.Scene {
     }
     prepareMusic(this);
     this.showTitleScreen(letters);
+  }
+
+  /** 横長の画面では、ボタンを横に並べられるように、画面の幅を広げる。真ん中の 720 の幅は、広げる前と同じ場所に出る。 */
+  private fitWidth() {
+    const width = menuWidth(this.scale.parentSize);
+    if (width === this.scale.width && this.scale.height === GAME_HEIGHT && this.cameras.main.width === width) return false;
+    this.scale.setGameSize(width, GAME_HEIGHT);
+    this.cameras.main.setSize(width, GAME_HEIGHT).setScroll((GAME_WIDTH - width) / 2, 0);
+    return true;
+  }
+
+  private onResize() {
+    if (!this.fitWidth()) return;
+    const { positions, scale } = layOutCards(games.length, this.scale.width);
+    this.cards.forEach((card, i) => {
+      // 出てくる動きの途中なら、終わったところにする。
+      this.tweens.killTweensOf(card);
+      card.setPosition(positions[i].x, positions[i].y).setScale(scale);
+    });
   }
 
   /** タイトル画面。題名を出し、色とりどりの図形で囲む。ボタンの外や、ゲームの画面の外側を押しても始まる。 */
@@ -175,8 +199,8 @@ export class MenuScene extends Phaser.Scene {
     const guide = addText(this, CENTER_X, 330, 'おして あそぼう！', 44, { fontStyle: 'bold', color: '#17405e' })
       .setOrigin(0.5)
       .setVisible(false);
-    const { positions, scale } = layOutCards(games.length);
-    const cards = games.map((game, index) => {
+    const { positions, scale } = layOutCards(games.length, this.scale.width);
+    this.cards = games.map((game, index) => {
       game.prepare?.(this);
       const { x, y } = positions[index];
       return this.addCard(game, index, lock).setPosition(x, y).setScale(scale).setVisible(false);
@@ -186,7 +210,7 @@ export class MenuScene extends Phaser.Scene {
       playMusic(this, 'menu');
       guide.setVisible(true);
       if (!prefersReducedMotion()) this.tweens.add({ targets: guide.setAlpha(0), alpha: 1, duration: 250, delay });
-      cards.forEach((card, index) => this.popIn(card.setVisible(true), scale, delay + index * 100));
+      this.cards.forEach((card, index) => this.popIn(card.setVisible(true), card.scale, delay + index * 100));
     };
     return { show };
   }
@@ -263,31 +287,6 @@ export class MenuScene extends Phaser.Scene {
 /** メニューでの、題名の i 番目の文字の場所と傾き */
 function menuLetter(i: number) {
   return { x: CENTER_X + (i - (TITLE.length - 1) / 2) * 128, y: 190, angle: i % 2 === 0 ? -6 : 6 };
-}
-
-/** ボタンの位置と大きさを決める。1〜3 列のうち、ボタンが一番大きくなる列の数にする。 */
-function layOutCards(count: number) {
-  const fullHeight = CARD_HEIGHT + CARD_DEPTH;
-  const options = [1, 2, 3].map((columns) => {
-    const rows = Math.ceil(count / columns);
-    const width = (CARD_AREA.width - CARD_GAP * (columns - 1)) / columns;
-    const height = (CARD_AREA.height - CARD_GAP * (rows - 1)) / rows;
-    return { columns, rows, scale: Math.min(width / CARD_WIDTH, height / fullHeight) };
-  });
-  const { columns, rows, scale } = options.reduce((best, next) => (next.scale > best.scale ? next : best));
-
-  const stepX = CARD_WIDTH * scale + CARD_GAP;
-  const stepY = fullHeight * scale + CARD_GAP;
-  const positions = Array.from({ length: count }, (_, index) => {
-    const row = Math.floor(index / columns);
-    // 最後の段が半端なときは、真ん中に寄せる。
-    const inRow = Math.min(columns, count - row * columns);
-    return {
-      x: CENTER_X + ((index % columns) - (inRow - 1) / 2) * stepX,
-      y: CARD_AREA.y + CARD_AREA.height / 2 + (row - (rows - 1) / 2) * stepY - (CARD_DEPTH / 2) * scale,
-    };
-  });
-  return { positions, scale };
 }
 
 /** 四角い絵の角を丸く見せるための、三日月のような形をぬる。direction は絵の内側の向き（右が 1、左が -1）。 */

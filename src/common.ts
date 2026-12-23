@@ -2,15 +2,10 @@ import Phaser from 'phaser';
 
 // どのゲームからも使うもの。
 
-export const GAME_WIDTH = 720;
-export const GAME_HEIGHT = 1280;
+export { GAME_HEIGHT, GAME_WIDTH, PICTURE_HEIGHT, PICTURE_WIDTH } from './sizes';
 
 /** 選ぶ画面のシーンのキー */
 export const MENU_KEY = 'menu';
-
-/** 選ぶ画面のボタンに出す絵の大きさ */
-export const PICTURE_WIDTH = 500;
-export const PICTURE_HEIGHT = 400;
 
 /** OS の「視差効果を減らす」が有効かどうか。有効なら、揺れや飛び散りを控える。 */
 export function prefersReducedMotion(): boolean {

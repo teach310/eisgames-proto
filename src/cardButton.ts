@@ -1,12 +1,11 @@
 import type Phaser from 'phaser';
 import { Input } from 'phaser';
+import { CARD_DEPTH, CARD_EDGE } from './sizes';
 import { playTone } from './sound';
 
 // 縁と厚みのある、カードの形のボタン。押すと沈む。ゲームを選ぶ画面と、リバーシの相手選びで使う。
 
-export const CARD_EDGE = 22;
-/** ボタンの厚み。押すと、この分だけ沈む。 */
-export const CARD_DEPTH = 24;
+export { CARD_DEPTH, CARD_EDGE };
 
 export interface CardColors {
   /** 縁の色と、下に見える厚みの色 */

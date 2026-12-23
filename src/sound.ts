@@ -53,3 +53,26 @@ export function unlockSound({ sound }: Phaser.Scene, onReady: () => void) {
   if (!(sound instanceof Phaser.Sound.WebAudioSoundManager)) return;
   sound.context.resume().then(onReady, () => {});
 }
+
+/** 高さが from から to へすべる、「むにゅ」「ぼよん」のような音を鳴らす。wobble は、ふるえる速さ（Hz）。 */
+export function playGlide({ sound }: Phaser.Scene, from: number, to: number, seconds: number, { volume = 0.2, delay = 0, wobble = 0 } = {}) {
+  if (!(sound instanceof Phaser.Sound.WebAudioSoundManager) || sound.context.state !== 'running') return;
+  const { context } = sound;
+  const start = context.currentTime + delay;
+  const oscillator = new OscillatorNode(context, { type: 'sine', frequency: from });
+  const gain = new GainNode(context, { gain: 0.0001 });
+  oscillator.frequency.setValueAtTime(from, start);
+  oscillator.frequency.exponentialRampToValueAtTime(to, start + seconds);
+  gain.gain.setValueAtTime(0.0001, start);
+  gain.gain.exponentialRampToValueAtTime(volume, start + 0.02);
+  gain.gain.exponentialRampToValueAtTime(0.0001, start + seconds);
+  if (wobble > 0) {
+    const shake = new OscillatorNode(context, { frequency: wobble });
+    shake.connect(new GainNode(context, { gain: from * 0.18 })).connect(oscillator.frequency);
+    shake.start(start);
+    shake.stop(start + seconds);
+  }
+  oscillator.connect(gain).connect(sound.destination);
+  oscillator.start(start);
+  oscillator.stop(start + seconds);
+}
