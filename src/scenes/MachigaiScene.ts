@@ -4,7 +4,7 @@ import { addText, GAME_HEIGHT, GAME_WIDTH, MENU_KEY, prefersReducedMotion } from
 import { drawnTexture } from '../drawnTexture';
 import { showMachigaiBackground } from '../machigai/background';
 import type { Ctx } from '../machigai/brush';
-import { addArt, addGlow, addRing, ART_PREFIX, clearArts, toStage } from '../machigai/drawings';
+import { addArt, addGlow, addRing, ART_PREFIX, clearArts, clearIcons, ICON_PREFIX, toStage } from '../machigai/drawings';
 import { centerOf } from '../machigai/hitArea';
 import { paintDoor, paintFlowerMark, paintLens, paintLensFriend } from '../machigai/icons';
 import { layOutPlay, layOutResult, layOutSelect, type Place, type PlayLayout, type Size, stageSize } from '../machigai/layout';
@@ -99,8 +99,8 @@ export class MachigaiScene extends Phaser.Scene {
       window.clearTimeout(this.inputTimer);
       dimMusic(false);
       hideBackground();
-      this.children.removeAll(true);
-      clearArts(this);
+      this.clearView();
+      clearIcons(this);
       this.scale.setGameSize(GAME_WIDTH, GAME_HEIGHT);
     });
     this.show('select');
@@ -121,7 +121,10 @@ export class MachigaiScene extends Phaser.Scene {
   }
 
   private onResize() {
-    if (this.fitStage()) this.drawView();
+    if (!this.fitStage()) return;
+    this.clearView();
+    clearIcons(this);
+    this.drawView();
   }
 
   /** 絵を動かす。見つからないまま時間がたったら、まちがいの近くを光らせる。 */
@@ -165,12 +168,18 @@ export class MachigaiScene extends Phaser.Scene {
     this.tweens.add({ targets: main.setAlpha(0), alpha: 1, duration: FADE_TIME });
   }
 
-  /** 今の画面を、覚えている状態のとおりに並べ直す。 */
-  private drawView() {
+  private clearView() {
     this.tweens.killAll();
     this.time.removeAllEvents();
-    this.children.removeAll(true);
+    this.input.off(Phaser.Input.Events.POINTER_DOWN, this.notePress);
+    // 表示の一覧の removeAll は、一覧から外すだけで片付けない。残ったボタンが指を受け止めてしまうので、1 つずつ片付ける。
+    for (const child of [...this.children.list]) child.destroy();
     clearArts(this);
+  }
+
+  /** 今の画面を、覚えている状態のとおりに並べ直す。 */
+  private drawView() {
+    this.clearView();
     this.cameras.main.setAlpha(1);
     this.rings.clear();
     this.hintParts = [];
@@ -577,7 +586,7 @@ export class MachigaiScene extends Phaser.Scene {
   }
 
   private addIcon(name: string, paint: (ctx: Ctx) => void, x: number, y: number, size: number, scale = 1) {
-    const key = drawnTexture(this, `machigai-${name}`, 100, 100, (size * scale * this.zoom) / 100, (ctx) => {
+    const key = drawnTexture(this, `${ICON_PREFIX}${name}`, 100, 100, (size * scale * this.zoom) / 100, (ctx) => {
       ctx.translate(50, 50);
       paint(ctx);
     });

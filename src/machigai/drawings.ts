@@ -11,8 +11,16 @@ import { HINT_RADIUS } from './round';
 /** 2 枚の絵と、カードの絵。大きいので、画面を作り直すたびに片付ける。 */
 export const ART_PREFIX = 'machigai-art-';
 
+/** 印やボタンの絵。画面の大きさが変わるまで使い回す。 */
+export const ICON_PREFIX = 'machigai-icon-';
+
 export function clearArts(scene: Phaser.Scene) {
   for (const key of scene.textures.getTextureKeys()) if (key.startsWith(ART_PREFIX)) scene.textures.remove(key);
+}
+
+/** 画面の大きさに合わせて描いた、印やボタンの絵。大きさが変わると名前も変わるので、残すとたまっていく。 */
+export function clearIcons(scene: Phaser.Scene) {
+  for (const key of scene.textures.getTextureKeys()) if (key.startsWith(ICON_PREFIX)) scene.textures.remove(key);
 }
 
 /** 止まった絵を、place いっぱいに置く。縦横の割合が違うときは、真ん中を切り出す。 */
