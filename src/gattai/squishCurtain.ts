@@ -2,7 +2,7 @@ import type Phaser from 'phaser';
 import { prefersReducedMotion } from '../common';
 import { at } from '../machigai/brush';
 import { animate, changeSceneBehind, createCurtainLayer } from '../sceneChange';
-import { MONSTERS, type Mood, paintFace } from './monsterArt';
+import { paintFittedFace } from './monsterFaces';
 import { playPop, playSplit, playSqueeze } from './sounds';
 
 // メニューとがったいモンスターの間の、全画面の切り替え。左右から大きなモンスターが来て、むにゅっとくっつき、
@@ -31,14 +31,15 @@ function prepareLayer() {
   sides = ([[-1, 2, 'left'], [1, 3, 'right']] as const).map(([direction, number, className]) => {
     const element = document.createElement('div');
     element.className = className;
-    element.append(drawFace(number, 'joy'));
+    element.append(drawFace(number, -direction));
     layer!.append(element);
     return { element, direction };
   });
   return layer;
 }
 
-function drawFace(number: number, mood: Mood) {
+/** aim は、ひとみを寄せる向き。となりの子のほうを見る。 */
+function drawFace(number: number, aim: number) {
   const canvas = document.createElement('canvas');
   canvas.width = FACE_SIZE;
   canvas.height = FACE_SIZE;
@@ -46,8 +47,8 @@ function drawFace(number: number, mood: Mood) {
   if (ctx) {
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    const { gap, size } = MONSTERS[number].face;
-    at(ctx, FACE_SIZE / 2, FACE_SIZE * 0.42, () => paintFace(ctx, number, mood), { scale: (FACE_SIZE * 0.4) / (gap + size * 2) });
+    // ほおが絵の端で切れないように、左右をあける。
+    at(ctx, FACE_SIZE / 2, FACE_SIZE / 2, () => paintFittedFace(ctx, number, 'squish', aim, FACE_SIZE * 0.66, FACE_SIZE * 0.8));
   }
   return canvas;
 }

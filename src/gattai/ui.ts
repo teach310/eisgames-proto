@@ -6,7 +6,8 @@ import type { Ctx } from '../machigai/brush';
 import type { Place } from '../machigai/layout';
 import { DOT_SIZE, dotPlaces } from './dots';
 import { paintNumeral } from './icons';
-import { ART_BOX, type Mood, MONSTERS, paintDot, paintMonster, paintShadow } from './monsterArt';
+import { ART_BOX, MONSTERS, paintDot, paintMonster, paintShadow } from './monsterArt';
+import type { Mood } from './monsterFaces';
 
 // がったいモンスターの画面の部品。
 

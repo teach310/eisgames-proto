@@ -1,13 +1,10 @@
 import { at, box, type Ctx, draw, fade, glow, line, oval, round, star, trace } from '../machigai/brush';
 import { DOT_SIZE, DOT_STEP, dotPlaces, ROW } from './dots';
+import { FACES, type Mood, paintFace } from './monsterFaces';
 
-// 1〜10 のモンスターの絵。足もとの真ん中が (0, 0) で、上が負。体、腕や耳などの動く部品、顔を、別々に描けるようにしてある。
+// 1〜10 のモンスターの絵。足もとの真ん中が (0, 0) で、上が負。体、腕や耳などの動く部品を、別々に描けるようにしてある。顔は monsterFaces.ts にある。
 
-const FACE_INK = '#33263a';
 const CREAM = '#fffaf0';
-
-/** 表情。calm はふだん、blink はまばたき、joy は大喜び、oh は相手に気づいたところ */
-export type Mood = 'calm' | 'blink' | 'joy' | 'oh';
 
 /** 体とは別に動く部品。付け根が (0, 0)。 */
 export interface Limb {
@@ -29,17 +26,6 @@ export interface Limb {
   paint: (ctx: Ctx) => void;
 }
 
-interface FaceStyle {
-  y: number;
-  gap: number;
-  size: number;
-  eyes: 'round' | 'lash' | 'sleepy' | 'cool' | 'star' | 'small';
-  mouth: 'laugh' | 'shy' | 'yawn' | 'tongue' | 'fang' | 'grin' | 'cat' | 'smile';
-  drop: number;
-  cheek: string;
-  brows?: boolean;
-}
-
 export interface MonsterStyle {
   width: number;
   height: number;
@@ -51,7 +37,6 @@ export interface MonsterStyle {
   bellyY: number;
   /** 数字の場所 */
   tag: { x: number; y: number };
-  face: FaceStyle;
   limbs: Limb[];
   paintBody: (ctx: Ctx) => void;
 }
@@ -144,7 +129,6 @@ export const MONSTERS: Record<number, MonsterStyle> = {
     ink: '#ee9b00',
     bellyY: -34,
     tag: { x: -62, y: -98 },
-    face: { y: -86, gap: 24, size: 11, eyes: 'round', mouth: 'laugh', drop: 15, cheek: '#ff8a5c' },
     limbs: [
       {
         name: 'sprout',
@@ -176,7 +160,6 @@ export const MONSTERS: Record<number, MonsterStyle> = {
     ink: '#e0357a',
     bellyY: -36,
     tag: { x: -76, y: -84 },
-    face: { y: -94, gap: 27, size: 10, eyes: 'lash', mouth: 'shy', drop: 16, cheek: '#ff4f86' },
     limbs: [
       {
         name: 'ear',
@@ -209,7 +192,6 @@ export const MONSTERS: Record<number, MonsterStyle> = {
     ink: '#1677d2',
     bellyY: -40,
     tag: { x: -84, y: -100 },
-    face: { y: -106, gap: 31, size: 13, eyes: 'sleepy', mouth: 'yawn', drop: 21, cheek: '#ff9ab0' },
     limbs: [
       {
         name: 'hair',
@@ -253,7 +235,6 @@ export const MONSTERS: Record<number, MonsterStyle> = {
     ink: '#2f9430',
     bellyY: -40,
     tag: { x: -104, y: -88 },
-    face: { y: -142, gap: 46, size: 15, eyes: 'round', mouth: 'tongue', drop: 46, cheek: '#ffa05c' },
     limbs: [
       {
         name: 'tail',
@@ -274,7 +255,6 @@ export const MONSTERS: Record<number, MonsterStyle> = {
       body(ctx, shape, MONSTERS[4], '#c3f08c', () => {
         for (const [x, y, size] of [[-82, -92, 9], [84, -86, 10], [70, -106, 6]]) draw(ctx, oval(x, y, size), 'rgba(44, 107, 31, 0.25)');
       });
-      for (const side of [-1, 1]) draw(ctx, oval(side * 46, -144, 24, 25), '#ffffff', '#2c6b1f', 3.5);
     },
   },
   // 熱血。お日さまのような、ふさふさのたてがみ。
@@ -286,7 +266,6 @@ export const MONSTERS: Record<number, MonsterStyle> = {
     ink: '#e2380d',
     bellyY: -44,
     tag: { x: -112, y: -96 },
-    face: { y: -124, gap: 34, size: 13, eyes: 'round', mouth: 'laugh', drop: 20, cheek: '#ff4a3d', brows: true },
     limbs: [
       {
         name: 'mane',
@@ -324,7 +303,6 @@ export const MONSTERS: Record<number, MonsterStyle> = {
     ink: '#8436d6',
     bellyY: -62,
     tag: { x: -112, y: -116 },
-    face: { y: -152, gap: 36, size: 14, eyes: 'cool', mouth: 'fang', drop: 22, cheek: '#ff86c0' },
     limbs: [
       {
         name: 'wing',
@@ -370,7 +348,6 @@ export const MONSTERS: Record<number, MonsterStyle> = {
     ink: '#078a83',
     bellyY: -62,
     tag: { x: -116, y: -118 },
-    face: { y: -164, gap: 42, size: 13, eyes: 'round', mouth: 'grin', drop: 20, cheek: '#ff9d7a' },
     limbs: [
       {
         name: 'tail',
@@ -417,7 +394,6 @@ export const MONSTERS: Record<number, MonsterStyle> = {
     ink: '#8a4a17',
     bellyY: -68,
     tag: { x: -120, y: -128 },
-    face: { y: -166, gap: 44, size: 8.5, eyes: 'small', mouth: 'cat', drop: 16, cheek: '#ff8f7a' },
     limbs: [
       {
         name: 'ear',
@@ -453,7 +429,6 @@ export const MONSTERS: Record<number, MonsterStyle> = {
     ink: '#3445b8',
     bellyY: -64,
     tag: { x: -124, y: -120 },
-    face: { y: -164, gap: 42, size: 16, eyes: 'star', mouth: 'smile', drop: 24, cheek: '#ff8fc4' },
     limbs: [
       {
         name: 'horn',
@@ -485,7 +460,6 @@ export const MONSTERS: Record<number, MonsterStyle> = {
     ink: '#55508a',
     bellyY: -68,
     tag: { x: -134, y: -128 },
-    face: { y: -172, gap: 44, size: 14, eyes: 'lash', mouth: 'laugh', drop: 22, cheek: '#ff9ec4' },
     limbs: [
       {
         name: 'horn',
@@ -521,105 +495,6 @@ export const MONSTERS: Record<number, MonsterStyle> = {
   },
 };
 
-/** 顔。体とは別の絵にして、表情を入れ替える。 */
-export function paintFace(ctx: Ctx, number: number, mood: Mood) {
-  const { face } = MONSTERS[number];
-  const { gap, size, drop } = face;
-  for (const side of [-1, 1]) draw(ctx, oval(side * (gap + size * 1.25), drop * 0.72, size * 1.05, size * 0.66), `${face.cheek}99`);
-  if (face.brows) for (const side of [-1, 1]) line(ctx, `M${side * (gap - size)} ${-size * 1.95}Q${side * (gap + size * 0.1)} ${-size * 2.5} ${side * (gap + size)} ${-size * 2}`, FACE_INK, 5.5);
-  for (const side of [-1, 1]) paintEye(ctx, side * gap, side, face, mood);
-  paintMouth(ctx, face, mood);
-}
-
-function paintEye(ctx: Ctx, x: number, side: number, { size, eyes }: FaceStyle, mood: Mood) {
-  const width = Math.max(4, size * 0.38);
-  if (mood === 'joy') {
-    line(ctx, `M${x - size * 1.1} ${size * 0.4}Q${x} ${-size * 1.5} ${x + size * 1.1} ${size * 0.4}`, FACE_INK, width + 0.6);
-    return;
-  }
-  if (mood === 'blink') {
-    line(ctx, `M${x - size * 1.05} 0Q${x} ${size * 0.8} ${x + size * 1.05} 0`, FACE_INK, width);
-    if (eyes === 'lash') line(ctx, `M${x + side * size} 1L${x + side * size * 1.5} ${size * 0.35}`, FACE_INK, width * 0.8);
-    return;
-  }
-  const isWide = mood === 'oh';
-  const grow = isWide ? 1.16 : 1;
-  const pupil = oval(x, 0, size * grow, size * 1.18 * grow);
-  const shine = () => {
-    draw(ctx, oval(x - size * 0.3, -size * 0.45, size * 0.4 * grow), '#ffffff');
-    draw(ctx, oval(x + size * 0.36, size * 0.48, size * 0.2 * grow), '#ffffff');
-  };
-  if (eyes === 'star') {
-    draw(ctx, pupil, '#17205c');
-    draw(ctx, star(x, 0, size * 0.82 * grow, size * 0.4 * grow), '#ffe680');
-    draw(ctx, oval(x - size * 0.42, -size * 0.6, size * 0.22), '#ffffff');
-    return;
-  }
-  if ((eyes === 'sleepy' || eyes === 'cool') && !isWide) {
-    // 半分閉じたまぶた。cool は外が少し上がり、sleepy は外が下がる。
-    const tilt = eyes === 'cool' ? -side * size * 0.12 : side * size * 0.14;
-    const lid = -size * (eyes === 'cool' ? 0.5 : 0.1);
-    ctx.save();
-    ctx.beginPath();
-    ctx.moveTo(x - size * 2, lid - tilt);
-    ctx.lineTo(x + size * 2, lid + tilt);
-    ctx.lineTo(x + size * 2, size * 3);
-    ctx.lineTo(x - size * 2, size * 3);
-    ctx.clip();
-    draw(ctx, pupil, FACE_INK);
-    draw(ctx, oval(x - size * 0.3, lid + size * 0.5, size * 0.34), '#ffffff');
-    draw(ctx, oval(x + size * 0.36, size * 0.62, size * 0.18), '#ffffff');
-    ctx.restore();
-    // まぶたの丸みを大きくして、怒って見えないようにする。
-    const round = size * (eyes === 'cool' ? 0.22 : 0.62);
-    line(ctx, `M${x - size * 1.05} ${lid - tilt * 0.6}Q${x} ${lid - round} ${x + size * 1.05} ${lid + tilt * 0.6}`, FACE_INK, eyes === 'cool' ? width : width * 0.8);
-    if (eyes === 'cool') line(ctx, `M${x + side * size * 1.1} ${lid + size * 0.05}L${x + side * size * 1.6} ${lid - size * 0.4}`, FACE_INK, width * 0.85);
-    return;
-  }
-  draw(ctx, pupil, FACE_INK);
-  shine();
-  if (eyes === 'lash') {
-    line(ctx, `M${x + side * size * 0.8} ${-size * 0.75}L${x + side * size * 1.5} ${-size * 1.3}`, FACE_INK, width * 0.85);
-    line(ctx, `M${x + side * size} ${-size * 0.25}L${x + side * size * 1.75} ${-size * 0.5}`, FACE_INK, width * 0.85);
-  }
-}
-
-function openMouth(ctx: Ctx, y: number, half: number, height: number, inside?: () => void) {
-  draw(ctx, `M${-half} ${y}Q0 ${y + half * 0.28} ${half} ${y}C${half * 0.95} ${y + height * 1.25} ${-half * 0.95} ${y + height * 1.25} ${-half} ${y}Z`, '#8e2440', FACE_INK, 4, () => {
-    draw(ctx, oval(0, y + height * 0.95, half * 0.62, height * 0.42), '#ff7d8e');
-    inside?.();
-  });
-}
-
-function paintMouth(ctx: Ctx, { size, drop, mouth }: FaceStyle, mood: Mood) {
-  const y = drop;
-  const half = Math.max(12, size * 1.05);
-  const teeth = () => {
-    for (const side of [-1, 1]) draw(ctx, `M${side * half * 0.75 - 6} ${y - 3}h12l-6 13Z`, '#ffffff');
-  };
-  if (mood === 'joy') {
-    openMouth(ctx, y - 3, half * 1.25, half * 1.25, mouth === 'fang' || mouth === 'grin' ? teeth : undefined);
-    return;
-  }
-  if (mood === 'oh') {
-    openMouth(ctx, y - 1, half * 0.72, half * 0.8);
-    return;
-  }
-  const smile = (width: number, depth: number) => line(ctx, `M${-width} ${y}Q0 ${y + depth} ${width} ${y}`, FACE_INK, 4.5);
-  if (mouth === 'laugh') openMouth(ctx, y - 3, half * 1.05, half);
-  else if (mouth === 'shy') smile(8, 9);
-  else if (mouth === 'smile') smile(half * 0.75, 15);
-  else if (mouth === 'yawn') draw(ctx, oval(0, y + 5, 8, 10), '#8e2440', FACE_INK, 4, () => draw(ctx, oval(0, y + 13, 7, 6), '#ff7d8e'));
-  else if (mouth === 'tongue') {
-    draw(ctx, `M1 ${y + 5}C0 ${y + 28} 27 ${y + 28} 25 ${y + 2}Z`, '#ff7d8e', FACE_INK, 4);
-    smile(32, 15);
-  } else if (mouth === 'fang') {
-    draw(ctx, `M7 ${y + 5}L20 ${y + 2}L15 ${y + 17}Z`, '#ffffff', FACE_INK, 3);
-    line(ctx, `M-18 ${y + 3}Q4 ${y + 12} 24 ${y - 3}`, FACE_INK, 4.5);
-  } else if (mouth === 'grin') openMouth(ctx, y - 5, 34, 26, teeth);
-  else line(ctx, `M-20 ${y}Q-10 ${y + 13} 0 ${y}Q10 ${y + 13} 20 ${y}`, FACE_INK, 4.5);
-}
-
 /** 止まった姿を、部品も合わせて 1 枚に描く。dots は、点の色を変えるときだけ渡す。 */
 export function paintMonster(ctx: Ctx, number: number, { mood = 'calm', dots }: { mood?: Mood; dots?: readonly string[] } = {}) {
   const style = MONSTERS[number];
@@ -636,7 +511,7 @@ export function paintMonster(ctx: Ctx, number: number, { mood = 'calm', dots }: 
   paintBelly(ctx, number, style.bellyY, tintOf(style));
   paintDots(ctx, dots ?? Array<string>(number).fill(style.ink), 0, style.bellyY);
   paintLimbs(true);
-  at(ctx, 0, style.face.y, () => paintFace(ctx, number, mood));
+  at(ctx, 0, FACES[number].y, () => paintFace(ctx, number, mood));
 }
 
 /** おなかの縁と、5 つの帯の色 */

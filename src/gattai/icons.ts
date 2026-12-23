@@ -1,5 +1,6 @@
 import { at, box, type Ctx, draw, line, oval, star } from '../machigai/brush';
-import { MONSTERS, paintBelly, paintFace, paintMonster } from './monsterArt';
+import { MONSTERS, paintBelly, paintMonster } from './monsterArt';
+import { paintFittedFace } from './monsterFaces';
 
 // ボタンや演出に使う小さな絵。paintMenuPicture のほかは、真ん中が (0, 0)。
 
@@ -108,11 +109,10 @@ export function paintBlend(ctx: Ctx, left: number, right: number) {
   });
   at(ctx, 0, BLEND_BELLY, () => paintBelly(ctx, left + right, 0, '#ffc94d'), { scale: BLEND_DOTS });
   const rows = left + right > 5 ? 2 : 1;
-  const faceY = rows === 2 ? -214 : -190;
-  // 顔の大きさは、どの子もそろえる。
+  const face = rows === 2 ? { y: -214, height: 78 } : { y: -196, height: 100 };
+  // 顔の大きさをそろえて、2 匹の目がそれぞれ分かるように、開けたまま、おたがいを見る。
   for (const [side, number] of [[-1, left], [1, right]] as const) {
-    const { gap, size } = MONSTERS[number].face;
-    at(ctx, side * 82, faceY, () => paintFace(ctx, number, 'joy'), { scale: 50 / (gap + size), angle: -side * 0.06 });
+    at(ctx, side * 82, face.y, () => paintFittedFace(ctx, number, 'squish', -side, 124, face.height), { angle: -side * 0.06 });
   }
 }
 
