@@ -4,7 +4,7 @@ import type { Place } from '../machigai/layout';
 import { duckMusic } from '../music/music';
 import { dotPlaces } from './dots';
 import { recordMet, recordRecipe } from './book';
-import { addBlend, addHand, addSplitWords, blendDots, burst, DEPTH, flashDot, Formula } from './effects';
+import { addBlend, addCount, addHand, addSplitWords, blendDots, burst, DEPTH, flashDot, Formula, popOnce } from './effects';
 import { BLEND_HEIGHT, BLEND_WIDTH, paintRing } from './icons';
 import { type Body, findSpace, keepInside, monsterScale, spread } from './layout';
 import type { Monster } from './monster';
@@ -72,6 +72,8 @@ export class PlazaView {
   private isBusy = false;
   private restTime = 0;
   private hintParts: Phaser.GameObjects.GameObject[] = [];
+  /** 出ている式か、「7は 3と 4」。重なって読み違えないように、1 つだけにする。 */
+  private caption: Phaser.GameObjects.Container | null = null;
   /** 広場を出ていく途中の子。押せないが、動きは続ける。 */
   private readonly leaving = new Set<MonsterView>();
   private idleTime = 2;
@@ -364,6 +366,8 @@ export class PlazaView {
 
   /** still に moving を重ねて、合体させる。式と点は、読む順と見た目がそろうように、左にいる子から並べる。 */
   private combine(still: Actor, moving: Actor) {
+    // 2 本の指で、同じコマに 2 組が重なることがある。
+    if (this.isBusy) return;
     const [left, right] = still.x <= moving.x ? [still, moving] : [moving, still];
     const result = this.options.round.combine(left.monster.id, right.monster.id);
     if (result?.type === 'made') this.playCombine(left, right, still, result);
@@ -382,6 +386,20 @@ export class PlazaView {
       this.options.ui.later(450, () => actor.view.feel('joy', 0.8));
     }
     this.restTime = 0.25;
+  }
+
+  /** 前の式を片付けて、新しいものだけにする。 */
+  private setCaption(caption: Phaser.GameObjects.Container | null) {
+    if (this.caption) {
+      this.scene.tweens.killTweensOf(this.caption);
+      this.caption.destroy();
+    }
+    this.caption = caption;
+  }
+
+  /** stay ミリ秒だけ見せてから、消す。 */
+  private fadeCaption(caption: Phaser.GameObjects.Container, stay: number) {
+    this.scene.tweens.add({ targets: caption, alpha: 0, delay: stay, duration: 260, onComplete: () => this.caption === caption && this.setCaption(null) });
   }
 
   private playCombine(left: Actor, right: Actor, still: Actor, result: Made) {
@@ -424,6 +442,7 @@ export class PlazaView {
       return view.dots.map((dot, j) => ({ dot, color: colors[j] }));
     });
     const formula = new Formula(ui, center.x, ground - blendHeight - formulaRoom / 2, first, second, MONSTERS[sum].ink, formulaSize);
+    this.setCaption(formula.root);
     formula.root.setX(keepInside({ x: center.x, y: 0, width: formula.width, height: 0 }, field).x);
     if (!isReduced) {
       formula.root.setScale(0);
@@ -453,29 +472,32 @@ export class PlazaView {
         scene.tweens.add({ targets: dot, ...goal, duration: times.squeeze * 0.45, ease: 'Cubic.Out' });
         return dot;
       });
-      this.options.ui.later(times.squeeze * 0.45, () => this.countDots(images, blend, formula, times.step, () => {
-        this.options.ui.later(times.hold, () => this.reveal(result, [blend, ...images], formula, center.x, ground));
+      this.options.ui.later(times.squeeze * 0.45, () => this.countDots(images, blend, times.step, (counts) => {
+        formula.showAnswer();
+        this.options.ui.later(times.hold, () => this.reveal(result, [blend, ...images, ...counts], formula, center.x, ground));
       }));
     });
   }
 
-  /** 3. 点を 1 つずつ数える。 */
-  private countDots(dots: Phaser.GameObjects.Image[], blend: Phaser.GameObjects.Image, formula: Formula, step: number, onDone: () => void) {
+  /** 3. 点を 1 つずつ数える。数は、式ではなく、点の上に出す。 */
+  private countDots(dots: Phaser.GameObjects.Image[], blend: Phaser.GameObjects.Image, step: number, onDone: (counts: Phaser.GameObjects.Image[]) => void) {
     const { scene, isReduced } = this;
+    const { ui } = this.options;
+    const counts: Phaser.GameObjects.Image[] = [];
     const full = { x: blend.scaleX, y: blend.scaleY };
     dots.forEach((dot, i) => {
-      this.options.ui.later(step * i, () => {
+      ui.later(step * i, () => {
         playCount(scene, i);
-        flashDot(this.options.ui, dot.x, dot.y, dot.displayWidth * 2.3);
-        formula.count(i + 1, i === dots.length - 1);
+        flashDot(ui, dot.x, dot.y, dot.displayWidth * 2.3);
+        const count = addCount(ui, dot.x, dot.y, i + 1, dot.displayWidth);
+        counts.push(count);
         if (isReduced) return;
-        const { scale } = dot;
-        scene.tweens.add({ targets: dot, scale: { from: scale * 1.5, to: scale }, duration: 240, ease: 'Back.Out' });
+        for (const target of [dot, count]) popOnce(target, 1.5, 240);
       });
     });
     // 数えるにつれて、体がだんだんふくらむ。
     if (!isReduced) scene.tweens.add({ targets: blend, scaleX: full.x * 1.07, scaleY: full.y * 1.07, duration: step * dots.length, ease: 'Sine.In' });
-    this.options.ui.later(step * dots.length, onDone);
+    ui.later(step * dots.length, () => onDone(counts));
   }
 
   /** 4. ぽんっと、新しい子に変身する。 */
@@ -510,8 +532,7 @@ export class PlazaView {
       this.options.ui.later(80 + Math.random() * 160, () => other.view.hop(330));
     }
     this.isBusy = false;
-    const stay = isNew ? 1500 : 1000;
-    scene.tweens.add({ targets: formula.root, alpha: 0, delay: stay, duration: 260, onComplete: () => formula.root.destroy() });
+    this.fadeCaption(formula.root, isNew ? 1500 : 1000);
     if (!isRequest) return;
     this.remove(actor);
     view.root.setDepth(DEPTH.held);
@@ -544,10 +565,11 @@ export class PlazaView {
     });
     this.restTime = SPLIT_REST;
     const words = addSplitWords(ui, 0, 0, actor.monster.number, parts[0].number, parts[1].number, MONSTERS[actor.monster.number].ink);
+    this.setCaption(words.root);
     const place = keepInside({ x, y: y - actor.view.height / 2 - 90, width: words.width, height: 120 }, field);
     words.root.setPosition(place.x, place.y);
     if (!this.isReduced) this.scene.tweens.add({ targets: words.root, scale: { from: 0.3, to: 1 }, duration: 260, ease: 'Back.Out' });
-    this.scene.tweens.add({ targets: words.root, alpha: 0, delay: 1300, duration: 250, onComplete: () => words.root.destroy() });
+    this.fadeCaption(words.root, 1300);
   }
 
   // ---- ヒント ----

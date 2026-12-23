@@ -21,6 +21,20 @@ export function paintNumeral(ctx: Ctx, text: string, color: string, edge = '#fff
   ctx.fillText(text, 0, 32);
 }
 
+/** 点の上に重ねる、数えた数。点の色が見えるように、縁は細くする。 */
+export function paintCount(ctx: Ctx, count: number) {
+  ctx.font = `900 ${count < 10 ? 78 : 62}px ${FONT}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = 'rgba(40, 20, 60, 0.6)';
+  ctx.lineWidth = 9;
+  const y = count < 10 ? 28 : 22;
+  ctx.strokeText(String(count), 0, y);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText(String(count), 0, y);
+}
+
 /** 図鑑の本 */
 export function paintBook(ctx: Ctx) {
   draw(ctx, box(-40, -34, 80, 72, 10), '#8a5a2b', '#4a2a10', 4);

@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { prefersReducedMotion } from '../common';
-import { BLEND_BELLY, BLEND_DOTS, BLEND_HEIGHT, BLEND_WIDTH, paintBlend, paintBook, paintGlow, paintHand, paintHeart, paintStar } from './icons';
+import { formulaText } from './formula';
+import { BLEND_BELLY, BLEND_DOTS, BLEND_HEIGHT, BLEND_WIDTH, paintBlend, paintBook, paintCount, paintGlow, paintHand, paintHeart, paintStar } from './icons';
 import { COLORS, INK, pairColors, type Ui } from './ui';
 
 // 広場の上に重ねる、合体の姿、式、星、手などの演出。
@@ -20,25 +21,32 @@ export function addBlend(ui: Ui, x: number, y: number, first: number, second: nu
 /** 合体の途中の、点の並びの真ん中と倍率 */
 export const blendDots = (y: number, scale: number) => ({ y: y + BLEND_BELLY * scale, scale: BLEND_DOTS * scale });
 
-/** 「3 + 4 = 7」の式。数えるあいだ、答えの数字が 1 から順に変わる。 */
+/** 「3 + 4 = 7」の式。数え終わるまで、答えは「?」のままにする。 */
 export class Formula {
   readonly root: Phaser.GameObjects.Container;
-  private answer: Phaser.GameObjects.Image | null = null;
+  private answer: Phaser.GameObjects.Image;
   private readonly answerX: number;
-  private readonly size: number;
 
-  constructor(private readonly ui: Ui, x: number, y: number, first: number, second: number, private readonly color: string, size: number) {
+  constructor(
+    private readonly ui: Ui,
+    x: number,
+    y: number,
+    private readonly first: number,
+    private readonly second: number,
+    private readonly color: string,
+    private readonly size: number,
+  ) {
     const { scene } = ui;
-    this.size = size;
     const [a, b] = pairColors(first, second);
     const step = size * 0.86;
     // 答えが 10 なら 2 けたなので、幅を足す。
     const last = first + second === 10 ? step * 0.2 : 0;
+    const [firstText, plus, secondText, equal] = formulaText(first, second, false);
     const parts: Images = [
-      ui.numeral(first, a, size).setX(-step * 2 - last),
-      ui.numeral('+', INK, size * 0.74).setX(-step - last),
-      ui.numeral(second, b, size).setX(-last),
-      ui.numeral('=', INK, size * 0.74).setX(step - last),
+      ui.numeral(firstText, a, size).setX(-step * 2 - last),
+      ui.numeral(plus, INK, size * 0.74).setX(-step - last),
+      ui.numeral(secondText, b, size).setX(-last),
+      ui.numeral(equal, INK, size * 0.74).setX(step - last),
     ];
     this.answerX = step * 2 + last * 0.4;
     const width = step * 5 + last * 2 + size * 0.5;
@@ -48,17 +56,23 @@ export class Formula {
     panel.fillStyle(0xffffff, 0.94).fillRoundedRect(-width / 2, -height / 2, width, height, height / 2);
     this.root = scene.add.container(x, y, [panel, ...parts]).setDepth(DEPTH.formula);
     this.width = width;
-    this.count(0);
+    this.answer = this.addAnswer(false);
   }
 
   readonly width: number;
 
-  /** 答えのところに数を出す。0 なら「?」 */
-  count(number: number, isPopping = false) {
-    this.answer?.destroy();
-    this.answer = this.ui.numeral(number || '?', number ? this.color : '#c9bdd8', this.size * 1.12).setX(this.answerX);
-    this.root.add(this.answer);
-    if (isPopping && !prefersReducedMotion()) popOnce(this.answer, 1.5, 260);
+  private addAnswer(isCounted: boolean) {
+    const text = formulaText(this.first, this.second, isCounted)[4];
+    const answer = this.ui.numeral(text, isCounted ? this.color : '#c9bdd8', this.size * 1.12).setX(this.answerX);
+    this.root.add(answer);
+    return answer;
+  }
+
+  /** 数え終わったときに呼ぶ。「?」を答えに変える。 */
+  showAnswer() {
+    this.answer.destroy();
+    this.answer = this.addAnswer(true);
+    if (!prefersReducedMotion()) popOnce(this.answer, 1.5, 260);
   }
 
   /** 右下に、図鑑の本と「はじめて！」を出す。 */
@@ -125,6 +139,11 @@ export function burst(ui: Ui, x: number, y: number, reach: number, count: number
 export function flashDot(ui: Ui, x: number, y: number, size: number) {
   const glow = ui.icon(['glow', paintGlow], x, y, size).setDepth(DEPTH.blend + 2);
   ui.scene.tweens.add({ targets: glow, alpha: { from: 1, to: 0 }, duration: 420, ease: 'Sine.In', onComplete: () => glow.destroy() });
+}
+
+/** 数えた点の上に重ねる数字。size は、点の大きさ */
+export function addCount(ui: Ui, x: number, y: number, count: number, size: number) {
+  return ui.image(`count-${count}`, 100, 100, 0.5, 0.5, size / 100, (ctx) => paintCount(ctx, count)).setPosition(x, y).setDepth(DEPTH.blend + 4);
 }
 
 /** 紙吹雪 */
