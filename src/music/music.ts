@@ -5,7 +5,7 @@ import { type SongName, SONGS } from './songs';
 // BGM を鳴らす。同時に鳴らす曲は 1 つだけで、画面を移るときは、前の曲を小さくしながら次の曲を大きくする。
 
 /** 曲の大きさ。石を置く音などの効果音（0.25）より控えめにする。 */
-const VOLUMES: Record<SongName, number> = { menu: 0.1, room: 0.09 };
+const VOLUMES: Record<SongName, number> = { menu: 0.1, room: 0.09, search: 0.09 };
 /** 控えめに鳴らすときの大きさ（ふだんの何倍か） */
 const SOFT = 0.35;
 /** 確認の画面が出ている間の大きさ（ふだんの何倍か） */
@@ -33,7 +33,7 @@ class MusicPlayer {
 
   constructor(private readonly sound: Phaser.Sound.WebAudioSoundManager) {
     // 最初の画面を止めないように、少しずつ作る。できあがる前に鳴らすときは、残りをその場で作る。
-    void this.prepareSlowly('menu').then(() => this.prepareSlowly('room'));
+    void this.prepareSlowly('menu').then(() => this.prepareSlowly('room')).then(() => this.prepareSlowly('search'));
     this.followPage();
   }
 

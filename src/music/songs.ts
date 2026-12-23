@@ -1,7 +1,7 @@
-// BGM の楽譜。どちらもこのゲームのために作った曲で、最後まで行くと最初に戻る。
-// 1 小節は 8 分音符 8 個。「-」は、前の音を響かせたまま何も鳴らさない。「+」でつなぐと同時に鳴らす。
+// BGM の楽譜。どれもこのゲームのために作った曲で、最後まで行くと最初に戻る。
+// 1 小節は 8 分音符 8 個（まちがいさがしの曲だけは、3 拍子なので 6 個）。「-」は、前の音を響かせたまま何も鳴らさない。「+」でつなぐと同時に鳴らす。
 
-export type Instrument = 'koto' | 'marimba' | 'bass' | 'wood';
+export type Instrument = 'koto' | 'marimba' | 'bell' | 'bass' | 'wood';
 
 interface Part {
   instrument: Instrument;
@@ -106,7 +106,59 @@ const menu: Song = {
   ],
 };
 
-export const SONGS = { menu, room };
+/** まちがいさがしの曲。オルゴールのような音の、ゆっくりした 3 拍子の曲。 */
+const search: Song = {
+  tempo: 92,
+  parts: [
+    {
+      instrument: 'bell',
+      volume: 0.5,
+      score: `
+        A4 - C5 - F5 - | E5 - - C5 A4 - | D5 - F5 - E5 D5 | C5 - - - G4 -
+        A4 - C5 - F5 - | G5 - - E5 C5 - | D5 - E5 - G5 - | F5 - - - - -
+        A5 - - F5 D5 - | E5 - - - C5 - | F5 - E5 - D5 - | G5 - - - - -
+        A5 - G5 - F5 - | E5 - G5 - C5 - | D5 - F5 - A4 - | G4 - - - C5 -
+        A4 - C5 - F5 - | E5 - - C5 A4 - | D5 - F5 - A5 - | G5 - - - E5 -
+        F5 - C5 - A4 - | G4 - A4 - C5 - | D5 - - F5 E5 - | F5 - - - - -`,
+    },
+    {
+      // 旋律が休んでいる間に、遠くで返事をする高い音
+      instrument: 'bell',
+      volume: 0.15,
+      score: `
+        - - - - - - | - - - - - - | - - - - - - | - - E5 G5 C6 -
+        - - - - - - | - - - - - - | - - - - - - | - - C6 A5 F5 -
+        - - - - - - | - - - E6 - - | - - - - - - | - - C6 - E6 -
+        - - - - - - | - - - - - - | - - - - - - | - - E5 G5 - -
+        - - - - - - | - - - - - - | - - - - - - | - - C6 E6 - -
+        - - - - - - | - - - - - - | - - - - - - | - - A5 C6 F6 -`,
+    },
+    {
+      instrument: 'marimba',
+      volume: 0.17,
+      score: `
+        - - A3+C4 - A3+C4 - | - - C4+E4 - C4+E4 - | - - A3+F4 - A3+F4 - | - - G3+E4 - G3+E4 -
+        - - A3+C4 - A3+C4 - | - - C4+E4 - C4+E4 - | - - G3+D4 - G3+E4 - | - - A3+C4 - F4 -
+        - - A3+D4 - A3+D4 - | - - C4+E4 - C4+E4 - | - - A3+D4 - A3+F4 - | - - G3+E4 - G3+E4 -
+        - - A3+D4 - A3+F4 - | - - C4+E4 - C4+E4 - | - - A3+F4 - A3+F4 - | - - G3+C4 - G3+E4 -
+        - - A3+C4 - A3+C4 - | - - C4+E4 - C4+E4 - | - - A3+F4 - A3+F4 - | - - G3+E4 - G3+E4 -
+        - - A3+C4 - A3+C4 - | - - C4+E4 - C4+E4 - | - - G3+D4 - G3+C4 - | - - A3+C4 - F4 -`,
+    },
+    {
+      instrument: 'bass',
+      volume: 0.3,
+      score: `
+        F3 - - - - - | A3 - - - - - | D3 - - - - - | C3 - - - - -
+        F3 - - - - - | A3 - - - - - | G3 - - - C3 - | F3 - - - - -
+        D3 - - - - - | A3 - - - - - | D3 - - - - - | C3 - - - - -
+        D3 - - - - - | A3 - - - - - | D3 - - - - - | C3 - - - E3 -
+        F3 - - - - - | A3 - - - - - | D3 - - - - - | C3 - - - - -
+        F3 - - - - - | A3 - - - - - | G3 - - - C3 - | F3 - - - C3 -`,
+    },
+  ],
+};
+
+export const SONGS = { menu, room, search };
 export type SongName = keyof typeof SONGS;
 
 const SEMITONES: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };

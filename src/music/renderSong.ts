@@ -4,6 +4,7 @@ import { type Instrument, readSong, type Song } from './songs';
 const TIMBRES: Record<Instrument, [ratio: number, level: number, seconds: number][]> = {
   koto: [[1, 1, 3], [2, 0.42, 1.7], [3, 0.2, 0.8], [5, 0.07, 0.3]],
   marimba: [[1, 1, 1.1], [4, 0.2, 0.16]],
+  bell: [[1, 1, 2.2], [3, 0.16, 0.7], [6.27, 0.06, 0.18]],
   bass: [[1, 1, 0.6], [2, 0.4, 0.35]],
   wood: [[1, 1, 0.06], [1.5, 0.5, 0.04]],
 };

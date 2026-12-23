@@ -181,6 +181,32 @@
       .room .left { bottom: 2vmin; left: 4vmin; }
       .room .right { bottom: 2.5vmin; right: 4vmin; }
 
+      /* まちがいさがしの画面。src/machigai/background.ts が、出ている間だけ html に in-machigai を付ける */
+      html.in-machigai {
+        background: #ffd95a;
+      }
+      .in-machigai body {
+        background: radial-gradient(circle, rgb(255 255 255 / 0.45) 18%, transparent 19%) 0 0 / 14vmin 14vmin,
+          radial-gradient(circle, rgb(255 255 255 / 0.45) 18%, transparent 19%) 7vmin 7vmin / 14vmin 14vmin, #ffe48a;
+      }
+      .in-machigai #game,
+      .in-machigai canvas {
+        background: transparent;
+      }
+
+      /* メニューとまちがいさがしの間の、虫めがねの切り替え。src/machigai/lensCurtain.ts が描く */
+      .lens-curtain {
+        position: fixed;
+        inset: 0;
+        z-index: 1;
+        touch-action: none;
+      }
+      .lens-curtain canvas {
+        width: 100%;
+        height: 100%;
+        background: none;
+      }
+
       /* 「やめる」の確認が出ている間の、ゲームの画面の外側の暗幕。src/reversi/quitDialog.ts が置く */
       .quit-shade {
         position: fixed;

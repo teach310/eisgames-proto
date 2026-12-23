@@ -1,7 +1,10 @@
 import type Phaser from 'phaser';
+import { changeSceneBehindLens } from './machigai/lensCurtain';
+import { createMachigaiPicture } from './machigai/menuPicture';
 import { changeSceneBehindFusuma } from './reversi/fusuma';
 import { createReversiPicture } from './reversi/picture';
 import { prepareReversiSlowly } from './reversi/prepare';
+import { MachigaiScene } from './scenes/MachigaiScene';
 import { ReversiScene } from './scenes/ReversiScene';
 
 export interface GameEntry {
@@ -26,5 +29,12 @@ export const games: GameEntry[] = [
     scene: ReversiScene,
     enter: (menu) => void changeSceneBehindFusuma(menu, ReversiScene.KEY, 'enter'),
     prepare: prepareReversiSlowly,
+  },
+  {
+    key: MachigaiScene.KEY,
+    title: 'まちがいさがし',
+    createPicture: createMachigaiPicture,
+    scene: MachigaiScene,
+    enter: (menu) => void changeSceneBehindLens(menu, MachigaiScene.KEY, 'enter'),
   },
 ];

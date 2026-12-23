@@ -238,6 +238,8 @@ export class MenuScene extends Phaser.Scene {
       fontStyle: 'bold',
       color: '#3b2a1a',
     }).setOrigin(0.5);
+    // 長い名前は、カードに収まるように縮める。
+    name.setScale(Math.min(1, (PICTURE_WIDTH - 24) / name.width));
 
     return addCardButton(this, {
       width: CARD_WIDTH,
