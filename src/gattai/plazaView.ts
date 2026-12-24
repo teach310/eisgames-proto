@@ -64,6 +64,8 @@ interface Options {
 }
 
 export class PlazaView {
+  /** 「やめる」の確認が出ている間は true にする。確認が画面に出る直前に押した指で、下の子が動かないようにする。 */
+  isStopped = false;
   private readonly actors = new Map<number, Actor>();
   private readonly holds: Hold[] = [];
   private selected: Actor | null = null;
@@ -183,7 +185,7 @@ export class PlazaView {
   }
 
   private press(pointer: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) {
-    if (this.isBusy || this.restTime > 0 || over.length > 0 || this.options.round.isResting) return;
+    if (this.isStopped || this.isBusy || this.restTime > 0 || over.length > 0 || this.options.round.isResting) return;
     const { x, y } = this.placeOf(pointer);
     this.options.round.noteAction();
     this.clearHint();

@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
-import { Input } from 'phaser';
+import { Core, GameObjects, Input } from 'phaser';
+import { pressTime } from './pressTime';
 import { CARD_DEPTH, CARD_EDGE } from './sizes';
 import { playTone } from './sound';
 
@@ -12,6 +13,10 @@ export interface CardColors {
   edge: number;
   side: number;
 }
+
+/** 押したあと、沈んだまま見せる時間と、浮かせる時間（ミリ秒）。浮き終わるころに、押したことを実行する。 */
+const SINK_TIME = 90;
+const RISE_TIME = 110;
 
 interface CardOptions {
   width: number;
@@ -46,9 +51,28 @@ export function addCardButton(scene: Phaser.Scene, options: CardOptions): Phaser
     .zone(0, CARD_DEPTH / 2, width, height + CARD_DEPTH)
     .setInteractive({ useHandCursor: true });
   let pressed = false;
+  /** 押したことを始める時刻。待っていなければ null */
+  let startAt: number | null = null;
+  // 動きが終わるのを待って始めると、動作が重いときに何秒も遅れて、押しても効かないように見える。
+  // Phaser の動きの時計は、1 コマに 0.5 秒より長くかかると、ほとんど進まないため。そこで、コマの始めに実際の時刻を見て決める。
+  const startLater = () => {
+    if (startAt === null || performance.now() < startAt) return;
+    startAt = null;
+    scene.tweens.killTweensOf(face);
+    face.y = 0;
+    onPress();
+  };
+  const { events } = scene.game;
+  events.on(Core.Events.PRE_STEP, startLater);
+  // 待っている間に画面を片付けたら、始めない。同じコマで、ほかのボタンが先に片付けたときは、off のあとでも呼ばれるので、時刻も消す。
+  hitArea.once(GameObjects.Events.DESTROY, () => {
+    startAt = null;
+    events.off(Core.Events.PRE_STEP, startLater);
+  });
   hitArea.on(Input.Events.GAMEOBJECT_POINTER_DOWN, () => {
     if (lock.isPressed) return;
     pressed = true;
+    scene.tweens.killTweensOf(face);
     face.y = CARD_DEPTH - 4;
   });
   hitArea.on(Input.Events.GAMEOBJECT_POINTER_OUT, () => {
@@ -56,13 +80,16 @@ export function addCardButton(scene: Phaser.Scene, options: CardOptions): Phaser
     pressed = false;
     face.y = 0;
   });
-  hitArea.on(Input.Events.GAMEOBJECT_POINTER_UP, () => {
+  hitArea.on(Input.Events.GAMEOBJECT_POINTER_UP, (pointer: Phaser.Input.Pointer) => {
     if (!pressed || lock.isPressed) return;
+    pressed = false;
     lock.isPressed = true;
     playTone(scene, 660);
     playTone(scene, 880, 0.2, 0.09);
     // すばやく押しても沈んだのが見えるように、少し待ってから浮かせて始める。
-    scene.tweens.add({ targets: face, y: 0, delay: 90, duration: 110, onComplete: onPress });
+    scene.tweens.add({ targets: face, y: 0, delay: SINK_TIME, duration: RISE_TIME });
+    // 重いと、離してから知らせが届くまでにも時間がかかる。もう過ぎた分は待たない。
+    startAt = pressTime(pointer.upTime) + SINK_TIME + RISE_TIME;
   });
 
   return scene.add.container(0, 0, [base, face, hitArea]);

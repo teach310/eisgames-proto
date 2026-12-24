@@ -17,6 +17,7 @@ import { ART_WIDTH, type Picture, type PictureId, type Spot } from '../machigai/
 import { loadFinished, recordFinished } from '../machigai/progress';
 import { REST_TIME, Round } from '../machigai/round';
 import { dimMusic, playMusic } from '../music/music';
+import { pressTime } from '../pressTime';
 import { playTone } from '../sound';
 
 const INK = '#3b2a1a';
@@ -81,7 +82,7 @@ export class MachigaiScene extends Phaser.Scene {
   /** 2 枚の絵を、その時刻の形にする。動く絵が出ていなければ null */
   private poseArts: ((now: Now) => void) | null = null;
   /** 「やめる」の確認で、押した時刻を覚えるもの */
-  private notePress = () => {};
+  private notePress: (pointer: Phaser.Input.Pointer) => void = () => {};
 
   constructor() {
     super(MachigaiScene.KEY);
@@ -267,7 +268,11 @@ export class MachigaiScene extends Phaser.Scene {
     this.layout = layOutPlay(this.stage);
     const { pictures, quit, hint, marks } = this.layout;
     const lock = { isPressed: false };
-    this.addButton(quit, { text: 'やめる', colors: COLORS.orange, lock }, () => this.quitRound());
+    this.addButton(quit, { text: 'やめる', colors: COLORS.orange, lock }, () => {
+      // 「つづける」で戻ったあとも、また押せるようにする。
+      lock.isPressed = false;
+      this.quitRound();
+    });
     const hintLock = { isPressed: false };
     this.addButton(hint, { text: 'ひんと', colors: COLORS.pink, lock: hintLock, icon: ['lens-friend', paintLensFriend] }, () => {
       hintLock.isPressed = false;
@@ -328,7 +333,7 @@ export class MachigaiScene extends Phaser.Scene {
 
   private pressPicture(side: number, pointer: Phaser.Input.Pointer) {
     const { round } = this;
-    if (round.isDone) return;
+    if (round.isDone || this.isAsking) return;
     const place = this.layout.pictures[side];
     const scale = place.width / ART_WIDTH;
     const { worldX, worldY } = pointer;
@@ -431,7 +436,7 @@ export class MachigaiScene extends Phaser.Scene {
   }
 
   private askHint() {
-    if (this.round.isDone || !this.round.askHint()) return;
+    if (this.round.isDone || this.isAsking || !this.round.askHint()) return;
     playTone(this, 880, 0.16);
     playTone(this, 1175, 0.2, 0.1);
     this.showHint();
@@ -460,7 +465,7 @@ export class MachigaiScene extends Phaser.Scene {
 
   /** 1 つでも見つけていたら、先に確かめる。 */
   private quitRound() {
-    if (this.round.isDone) return;
+    if (this.round.isDone || this.isAsking) return;
     if (this.round.found.length === 0) {
       this.show('select');
       return;
@@ -480,8 +485,9 @@ export class MachigaiScene extends Phaser.Scene {
     let isCalm = false;
     const lock = { isPressed: false };
     this.input.off(Phaser.Input.Events.POINTER_DOWN, this.notePress);
-    this.notePress = () => {
-      const now = performance.now();
+    this.notePress = (pointer) => {
+      // 重いと遅れて届くので、届いた時刻ではなく、実際に押した時刻で決める。開く前の連打を、答えとして受け取らない。
+      const now = pressTime(pointer.downTime);
       canAnswer = now - openedAt >= ASK_WAIT;
       isCalm = now - openedAt >= ASK_QUIT_WAIT && now - pressedAt >= CALM_TIME;
       pressedAt = now;

@@ -398,8 +398,11 @@ export class GattaiScene extends Phaser.Scene {
     const stopped = this.tweens.getTweens().filter((tween) => !tween.isPaused());
     stopped.forEach((tween) => tween.pause());
     this.time.paused = true;
+    const { plaza } = this;
+    if (plaza) plaza.isStopped = true;
     const resume = () => {
       this.closeQuestion = null;
+      if (plaza) plaza.isStopped = false;
       stopped.forEach((tween) => tween.isPaused() && tween.resume());
       this.time.paused = false;
     };

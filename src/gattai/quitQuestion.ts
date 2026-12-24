@@ -3,6 +3,7 @@ import { at } from '../machigai/brush';
 import { paintDoor } from '../machigai/icons';
 import type { Size } from '../machigai/layout';
 import { dimMusic } from '../music/music';
+import { pressTime } from '../pressTime';
 import { paintMonster } from './monsterArt';
 import { COLORS, type Ui } from './ui';
 
@@ -25,8 +26,9 @@ export function askQuit(ui: Ui, { width, height }: Size, { onContinue, onQuit }:
   let canAnswer = false;
   let isCalm = false;
   const lock = { isPressed: false };
-  const notePress = () => {
-    const now = performance.now();
+  const notePress = (pointer: Phaser.Input.Pointer) => {
+    // 重いと遅れて届くので、届いた時刻ではなく、実際に押した時刻で決める。開く前の連打を、答えとして受け取らない。
+    const now = pressTime(pointer.downTime);
     canAnswer = now - openedAt >= ASK_WAIT;
     isCalm = now - openedAt >= ASK_QUIT_WAIT && now - pressedAt >= CALM_TIME;
     pressedAt = now;
