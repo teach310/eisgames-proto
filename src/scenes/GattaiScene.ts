@@ -3,6 +3,7 @@ import { addCardButton, CARD_DEPTH, CARD_EDGE, type CardColors } from '../cardBu
 import { GAME_HEIGHT, GAME_WIDTH, MENU_KEY, prefersReducedMotion } from '../common';
 import { showGattaiBackground } from '../gattai/background';
 import { type Book, loadBook } from '../gattai/book';
+import { layOutFriends, layOutLabel, WORDS_SIZE } from '../gattai/choiceLayout';
 import { burst, popOnce, rainPaper } from '../gattai/effects';
 import { paintArrow, paintBook, paintHeart, paintMark } from '../gattai/icons';
 import { layOutBook, layOutPage, layOutPlay, layOutResult, layOutStart, monsterScale, type PlayLayout } from '../gattai/layout';
@@ -204,24 +205,15 @@ export class GattaiScene extends Phaser.Scene {
     art.fillEllipse(0, top + artHeight * 0.72, inner.width, artHeight * 0.16);
     art.fillStyle(0xfffaf0).fillRoundedRect(left, top + artHeight, inner.width, labelHeight, { tl: 0, tr: 0, bl: 32, br: 32 });
 
-    const friends = limit === 5 ? [1, 5, 3] : [6, 10, 7];
-    const total = friends.reduce((sum, number) => sum + MONSTERS[number].width + 34, 0);
-    const scale = Math.min((inner.width - 110) / total, (artHeight - 34) / (limit === 5 ? 262 : 322));
-    let x = (-total * scale) / 2;
-    const portraits = friends.map((number, i) => {
-      const step = (MONSTERS[number].width + 34) * scale;
-      x += step;
-      return ui.portrait(number, x - step / 2, top + artHeight - Math.max(22, (artHeight - 330 * scale) * 0.3) - (i === 1 ? 14 : 0), scale, { mood: i === 1 ? 'joy' : 'calm', drawScale: CARD_SCALE });
-    });
+    const { scale, friends } = layOutFriends({ width: inner.width, height: artHeight }, limit);
+    const portraits = friends.map(({ number, x }, i) =>
+      ui.portrait(number, x, top + artHeight - Math.max(22, (artHeight - 330 * scale) * 0.3) - (i === 1 ? 14 : 0), scale, { mood: i === 1 ? 'joy' : 'calm', drawScale: CARD_SCALE }),
+    );
     const labelY = top + artHeight + labelHeight / 2;
-    const size = Math.min(180, labelHeight * 0.86);
-    const dotScale = Math.min(1.7, labelHeight / 96, inner.width / 480);
-    const halfDots = 2.5 * 35 * dotScale;
-    const wordsWidth = size * (limit === 10 ? 1.25 : 0.72) + size * 1.35;
-    const start = -(wordsWidth + 36 + halfDots * 2) / 2;
-    const numeral = ui.numeral(limit, MONSTERS[limit].ink, size, CARD_SCALE).setPosition(start + size * (limit === 10 ? 0.62 : 0.36), labelY);
-    const words = ui.words(start + wordsWidth - size * 0.66, labelY + size * 0.06, 'まで', size * 0.58, CARD_SCALE);
-    const dots = ui.dots(Array<string>(limit).fill(MONSTERS[limit].ink), start + wordsWidth + 36 + halfDots, labelY, dotScale, CARD_SCALE);
+    const label = layOutLabel(inner.width, labelHeight, limit);
+    const numeral = ui.numeral(limit, MONSTERS[limit].ink, label.size, CARD_SCALE).setPosition(label.numeral, labelY);
+    const words = ui.words(label.words, labelY + label.size * 0.06, 'まで', label.size * WORDS_SIZE, CARD_SCALE);
+    const dots = ui.dots(Array<string>(limit).fill(MONSTERS[limit].ink), label.dots, labelY, label.dotScale, CARD_SCALE);
     const content: Phaser.GameObjects.GameObject[] = [art, ...portraits, numeral, words, ...dots];
     if (isRecommended) {
       const ribbon = this.add.graphics();
